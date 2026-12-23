@@ -1,8 +1,10 @@
 //! Files on disk, readable only by the user.
 use crate::error::{Result, user};
 use crate::keys::random;
+use rustix::fs::{FlockOperation, flock};
+use rustix::io::Errno;
 use serde::{Serialize, de::DeserializeOwned};
-use std::fs::{self, DirBuilder, File, OpenOptions, TryLockError};
+use std::fs::{self, DirBuilder, File, OpenOptions};
 use std::io::{ErrorKind, Write};
 use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
@@ -31,10 +33,11 @@ impl Store {
             .truncate(false)
             .mode(0o600)
             .open(dir.join("in-use"))?;
-        match lock.try_lock() {
+        // not File::try_lock: the standard library does not support it on Android
+        match flock(&lock, FlockOperation::NonBlockingLockExclusive) {
             Ok(()) => Ok(Self { dir, _lock: lock }),
-            Err(TryLockError::WouldBlock) => user("Straylight is already running with this folder"),
-            Err(TryLockError::Error(e)) => Err(e.into()),
+            Err(Errno::WOULDBLOCK) => user("Straylight is already running with this folder"),
+            Err(e) => Err(std::io::Error::from(e).into()),
         }
     }
     pub fn dir(&self) -> &Path {

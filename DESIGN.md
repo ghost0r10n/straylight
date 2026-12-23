@@ -80,6 +80,6 @@ Hybrid mode, private IPs, Android, graphical interface, sending files, networks 
 - Stability of an Arti service running for hours: **not tested**. There is an automatic restart, but we do not know if it is enough.
 - The invite and check number scheme: the first thing an outside review should look at.
 - In Arti, authorised clients are announced as stable, but `arti-client` still lists them among its experimental features.
-- Battery use on Android, not measured.
+- Android: the same code builds, and in an Android 15 emulator it joined a network, used a service and offered one, over real Tor. **Not tested:** a real phone, a real app, screen off for hours, battery use.
 - Devices on different connections, not tested.
 - Name: trademarks and namesakes. `stray` is taken on crates.io.
