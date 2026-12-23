@@ -1,0 +1,25 @@
+[workspace]
+members = ["crates/straylight", "crates/stray", "crates/demo"]
+resolver = "3"
+
+[workspace.package]
+version = "0.2.0"
+edition = "2024"
+rust-version = "1.92"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+disallowed_methods = "deny"
+
+[profile.release]
+strip = true
+
+# la password del proprietario e' lenta apposta: senza ottimizzazione i test diventano lentissimi
+[profile.dev.package.argon2]
+opt-level = 3
+[profile.dev.package.blake2]
+opt-level = 3
