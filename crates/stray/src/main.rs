@@ -1,7 +1,7 @@
-//! `stray`: Straylight da riga di comando.
+//! `stray`: Straylight on the command line.
 //!
-//! `stray avvia` tiene in funzione il dispositivo; gli altri comandi gli
-//! parlano attraverso un socket locale leggibile solo dall'utente.
+//! `stray start` keeps the device running; the other commands talk to it
+//! through a local socket that only the user can read.
 mod control;
 
 use anyhow::{Context, Result, bail};
@@ -16,80 +16,75 @@ use straylight::{NetworkStatus, Node};
 #[command(
     name = "stray",
     version,
-    about = "Una rete privata per i tuoi dispositivi, sopra Tor.",
+    about = "A private network for your own devices, over Tor.",
     disable_help_subcommand = true
 )]
 struct Cli {
-    /// Cartella con chiavi e impostazioni (una per ogni rete)
-    #[arg(
-        long,
-        global = true,
-        env = "STRAYLIGHT_CARTELLA",
-        hide_env_values = true
-    )]
-    cartella: Option<PathBuf>,
+    /// Folder with keys and settings (one for each network)
+    #[arg(long, global = true, env = "STRAYLIGHT_FOLDER", hide_env_values = true)]
+    folder: Option<PathBuf>,
     #[command(subcommand)]
-    cosa: Cosa,
+    action: Action,
 }
 #[derive(Subcommand)]
-enum Cosa {
-    /// Crea una rete nuova: questo dispositivo ne diventa il proprietario
-    Crea {
-        /// Nome della rete, per esempio «casa»
-        rete: String,
-        /// Nome di questo dispositivo, per esempio «pc-casa»
+enum Action {
+    /// Create a new network: this device becomes its owner
+    Create {
+        /// Name of the network, for example "home"
+        network: String,
+        /// Name of this device, for example "home-pc"
         #[arg(long)]
-        nome: String,
+        name: String,
     },
-    /// Tiene in funzione questo dispositivo (lascialo aperto; Ctrl-C per fermarlo)
-    Avvia,
-    /// Invita un dispositivo: mostra un codice che vale una volta per 10 minuti
-    Invita,
-    /// Entra in una rete con il codice di un invito
-    Entra {
-        /// Il codice; se manca viene chiesto, così non resta nella cronologia
-        codice: Option<String>,
-        /// Nome di questo dispositivo, per esempio «portatile»
+    /// Keep this device running (leave it open; Ctrl-C to stop)
+    Start,
+    /// Invite a device: shows a code that works once, for 10 minutes
+    Invite,
+    /// Join a network with an invite code
+    Join {
+        /// The code; if missing you are asked for it, so it stays out of your shell history
+        code: Option<String>,
+        /// Name of this device, for example "laptop"
         #[arg(long)]
-        nome: String,
+        name: String,
     },
-    /// Mostra la rete, i dispositivi e la strada in uso
-    Lista,
-    /// Toglie un dispositivo e chiude subito i suoi collegamenti
-    Togli { nome: String },
-    /// Rende un servizio di questo PC raggiungibile dagli altri dispositivi
-    Esponi {
-        porta: u16,
-        /// Solo per questi dispositivi, per esempio «--a portatile,telefono»
+    /// Show the network, its devices and the path in use
+    List,
+    /// Remove a device and close its connections at once
+    Remove { name: String },
+    /// Make a service on this computer reachable from your other devices
+    Expose {
+        port: u16,
+        /// Only for these devices, for example "--to laptop,phone"
         #[arg(
-            long = "a",
-            value_name = "NOMI",
+            long = "to",
+            value_name = "NAMES",
             value_delimiter = ',',
-            conflicts_with = "chiudi"
+            conflicts_with = "close"
         )]
-        solo: Vec<String>,
-        /// Smette di esporlo
+        only: Vec<String>,
+        /// Stop exposing it
         #[arg(long)]
-        chiudi: bool,
+        close: bool,
     },
-    /// Apre su questo PC il servizio di un altro dispositivo
-    Collega {
-        /// Per esempio «pc-casa:8080»
-        servizio: String,
-        /// Porta da usare su questo PC (normalmente la stessa)
+    /// Open another device's service on this computer
+    Connect {
+        /// For example "home-pc:8080"
+        service: String,
+        /// Port to use on this computer (normally the same one)
+        #[arg(long = "port", value_name = "PORT")]
+        local: Option<u16>,
+        /// Close the connection
         #[arg(long)]
-        porta: Option<u16>,
-        /// Chiude il collegamento
-        #[arg(long)]
-        chiudi: bool,
+        close: bool,
     },
-    /// Mette, cambia o toglie la password che protegge inviti e rimozioni
+    /// Set, change or remove the password that guards invites and removals
     Password,
-    /// Rende questo dispositivo il nuovo proprietario, con la chiave di recupero
-    Recupera,
+    /// Make this device the new owner, using the recovery key
+    Recover,
 }
 
-const BROWSER_WARNING: &str = "Attenzione: una pagina web aperta da un altro dispositivo può far scoprire il tuo\nindirizzo Internet a chi la gestisce. Aprila solo se ti fidi di quel dispositivo.";
+const BROWSER_WARNING: &str = "Careful: a web page served by another device can reveal your Internet address to\nwhoever runs it. Open it only if you trust that device.";
 
 fn folder(chosen: Option<PathBuf>) -> Result<PathBuf> {
     if let Some(d) = chosen {
@@ -100,7 +95,7 @@ fn folder(chosen: Option<PathBuf>) -> Result<PathBuf> {
         .filter(|p| p.is_absolute())
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")));
     Ok(base
-        .context("non trovo la tua cartella personale: usa --cartella")?
+        .context("cannot find your home folder: use --folder")?
         .join("straylight"))
 }
 fn ask(question: &str) -> Result<String> {
@@ -108,11 +103,11 @@ fn ask(question: &str) -> Result<String> {
     std::io::stdout().flush()?;
     let mut s = String::new();
     if std::io::stdin().read_line(&mut s)? == 0 {
-        bail!("nessuna risposta");
+        bail!("no answer");
     }
     Ok(s.trim().to_owned())
 }
-/// Non mostra cio' che si scrive.
+/// Does not show what is typed.
 fn ask_password(question: &str) -> Result<String> {
     if std::io::stdin().is_terminal() {
         Ok(rpassword::prompt_password(question)?)
@@ -120,27 +115,27 @@ fn ask_password(question: &str) -> Result<String> {
         ask(question)
     }
 }
-/// Una password nuova, scritta due volte. Vuota: nessuna password.
+/// A new password, typed twice. Empty: no password.
 fn new_password() -> Result<Option<String>> {
-    let p = ask_password("Password del proprietario (Invio per non metterla): ")?;
+    let p = ask_password("Owner password (press Enter for none): ")?;
     if p.is_empty() {
         return Ok(None);
     }
-    if ask_password("Ripetila: ")? != p {
-        bail!("le due password sono diverse");
+    if ask_password("Type it again: ")? != p {
+        bail!("the two passwords differ");
     }
     Ok(Some(p))
 }
-const PASSWORD_NOTE: &str = "La password serve per invitare e togliere dispositivi. Se la dimentichi, c'è la chiave di recupero.";
+const PASSWORD_NOTE: &str = "The password is needed to invite and remove devices. If you forget it, there is the recovery key.";
 
-/// Esegue un comando del proprietario, chiedendo la password solo se serve.
+/// Runs an owner command, asking for the password only if needed.
 async fn as_owner(
     c: &mut control::Client,
     command: impl Fn(Option<String>) -> Command,
 ) -> Result<Answer> {
     match c.ask(&command(None)).await? {
         Answer::PasswordNeeded => {
-            let p = tokio::task::spawn_blocking(|| ask_password("Password del proprietario: "));
+            let p = tokio::task::spawn_blocking(|| ask_password("Owner password: "));
             c.ask(&command(Some(p.await??))).await
         }
         a => Ok(a),
@@ -149,7 +144,7 @@ async fn as_owner(
 fn yes(question: &str) -> Result<bool> {
     Ok(matches!(
         ask(question)?.to_lowercase().as_str(),
-        "s" | "si" | "sì"
+        "y" | "yes"
     ))
 }
 fn ago(t: u64) -> String {
@@ -157,61 +152,57 @@ fn ago(t: u64) -> String {
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_secs());
     match now.saturating_sub(t) {
-        0..=119 => "adesso".into(),
-        s @ 120..=7199 => format!("{} minuti fa", s / 60),
-        s @ 7200..=172_799 => format!("{} ore fa", s / 3600),
-        s => format!("{} giorni fa", s / 86400),
+        0..=119 => "just now".into(),
+        s @ 120..=7199 => format!("{} minutes ago", s / 60),
+        s @ 7200..=172_799 => format!("{} hours ago", s / 3600),
+        s => format!("{} days ago", s / 86400),
     }
 }
 fn show(s: &NetworkStatus) {
     println!(
-        "Rete privata «{}» · {} · strada in uso: {}",
+        "Private network “{}” · {} · path in use: {}",
         s.network,
         s.mode,
-        if s.tor_ready {
-            s.path.as_str()
-        } else {
-            "nessuna"
-        }
+        if s.tor_ready { s.path.as_str() } else { "none" }
     );
     println!(
         "{}",
         if s.tor_ready {
-            "Collegato a Tor.".into()
+            "Connected to Tor.".into()
         } else {
-            format!("Non collegato: {}.", s.tor)
+            format!("Not connected: {}.", s.tor)
         }
     );
     println!(
-        "Elenco controllato con il proprietario: {}\n",
+        "Device list checked with the owner: {}\n",
         ago(s.list_confirmed)
     );
     let w = s.devices.iter().map(|d| d.name.len()).max().unwrap_or(0);
     for d in &s.devices {
         let state = if d.this {
-            "questo dispositivo"
+            "this device"
         } else if d.connected {
-            "collegato"
+            "connected"
         } else {
-            "non collegato ora"
+            "not connected right now"
         };
         println!(
             "  {:w$}  {state}{}",
             d.name,
-            if d.owner { ", proprietario" } else { "" }
+            if d.owner { ", owner" } else { "" }
         );
     }
     if !s.exposed.is_empty() {
-        println!("\nServizi di questo PC aperti ai tuoi dispositivi:");
+        println!("\nServices on this computer open to your devices:");
         for e in &s.exposed {
             match &e.only {
-                None => println!("  porta {}  →  tutti", e.port),
-                Some(o) => println!("  porta {}  →  solo {}", e.port, o.join(", ")),
+                None => println!("  port {}  →  everyone", e.port),
+                Some(o) => println!("  port {}  →  only {}", e.port, o.join(", ")),
             }
         }
     }
     if !s.forwards.is_empty() {
-        println!("\nServizi degli altri dispositivi, aperti qui:");
+        println!("\nServices on your other devices, open here:");
         for f in &s.forwards {
             println!("  {}:{}  →  127.0.0.1:{}", f.device, f.port, f.local);
         }
@@ -230,9 +221,9 @@ fn qr(code: &str) {
 
 #[tokio::main]
 async fn main() {
-    // un messaggio semplice, senza dettagli tecnici inutili
+    // a plain message, without needless technical detail
     if let Err(e) = run(Cli::parse()).await {
-        eprintln!("Errore: {e:#}");
+        eprintln!("Error: {e:#}");
         std::process::exit(1);
     }
 }
@@ -245,58 +236,56 @@ async fn run(cli: Cli) -> Result<()> {
         .with_target(false)
         .with_writer(std::io::stderr)
         .init();
-    let dir = folder(cli.cartella)?;
-    match cli.cosa {
-        Cosa::Crea { rete, nome } => {
+    let dir = folder(cli.folder)?;
+    match cli.action {
+        Action::Create { network, name } => {
             let password = if std::io::stdin().is_terminal() {
                 println!("{PASSWORD_NOTE}");
                 new_password()?
             } else {
                 None
             };
-            let recovery = Node::create(&dir, &rete, &nome, password.as_deref())?;
+            let recovery = Node::create(&dir, &network, &name, password.as_deref())?;
+            println!("Private network “{network}” created. This device is “{name}”, the owner.\n");
+            println!("RECOVERY KEY (you will only see it now):\n\n  {recovery}\n");
             println!(
-                "Rete privata «{rete}» creata. Questo dispositivo è «{nome}», il proprietario.\n"
+                "Write it on paper and keep it away from this computer. You need it if this device\nbreaks or gets lost. Whoever has it can take over the network: give it to nobody.\n"
             );
-            println!("CHIAVE DI RECUPERO (la vedi solo adesso):\n\n  {recovery}\n");
-            println!(
-                "Scrivila su carta e tienila lontano da questo PC. Serve se questo dispositivo si\nrompe o si perde. Chi ce l'ha può comandare la rete: non darla a nessuno.\n"
-            );
-            println!("Ora lancia «stray avvia» e, da un altro terminale, «stray invita».");
+            println!("Now run `stray start` and, from another terminal, `stray invite`.");
         }
-        Cosa::Avvia => start(&dir).await?,
-        Cosa::Entra { codice, nome } => {
-            let code = match codice {
+        Action::Start => start(&dir).await?,
+        Action::Join { code, name } => {
+            let code = match code {
                 Some(c) => c,
-                None => ask("Codice dell'invito: ")?,
+                None => ask("Invite code: ")?,
             };
-            println!("Mi collego attraverso Tor: può servire qualche minuto…");
-            let joined = Node::join(&dir, &code, &nome, |n| {
+            println!("Connecting through Tor: this can take a few minutes…");
+            let joined = Node::join(&dir, &code, &name, |n| {
                 println!(
-                    "\n  Numero di controllo: {n}\n\nChi ti ha invitato deve vedere lo stesso numero. Se è diverso, premi Ctrl-C.\nAspetto la sua conferma…"
+                    "\n  Check number: {n}\n\nWhoever invited you must see the same number. If it differs, press Ctrl-C.\nWaiting for them to confirm…"
                 );
             });
             let network = tokio::select! {
                 r = joined => r?,
-                _ = tokio::signal::ctrl_c() => bail!("interrotto"),
+                _ = tokio::signal::ctrl_c() => bail!("interrupted"),
             };
             println!(
-                "\nFatto: «{nome}» è nella rete privata «{network}». Ora lancia «stray avvia»."
+                "\nDone: “{name}” is in the private network “{network}”. Now run `stray start`."
             );
         }
-        Cosa::Recupera => {
-            let code = ask("Chiave di recupero: ")?;
+        Action::Recover => {
+            let code = ask("Recovery key: ")?;
             let password = new_password()?;
             Node::recover(&dir, &code, password.as_deref())?;
             println!(
-                "Questo dispositivo è il nuovo proprietario. Lancia «stray avvia», poi togli quello\nperso con «stray togli NOME»."
+                "This device is the new owner. Run `stray start`, then remove the lost one\nwith `stray remove NAME`."
             );
         }
-        Cosa::Password => {
-            // prova prima senza: se non c'e' ancora una password non va chiesta
+        Action::Password => {
+            // try without one first: if no password is set yet, do not ask for it
             let old = match Node::set_password(&dir, None, None) {
                 Ok(()) => None,
-                Err(straylight::Error::PasswordNeeded) => Some(ask_password("Password attuale: ")?),
+                Err(straylight::Error::PasswordNeeded) => Some(ask_password("Current password: ")?),
                 Err(e) => return Err(e.into()),
             };
             println!("{PASSWORD_NOTE}");
@@ -305,64 +294,62 @@ async fn run(cli: Cli) -> Result<()> {
             println!(
                 "{}",
                 if new.is_some() {
-                    "Fatto: da ora serve la password."
+                    "Done: from now on the password is needed."
                 } else {
-                    "Fatto: nessuna password."
+                    "Done: no password."
                 }
             );
         }
-        Cosa::Invita => invite(&dir).await?,
-        Cosa::Lista => match control::call(&dir, &Command::Status).await? {
+        Action::Invite => invite(&dir).await?,
+        Action::List => match control::call(&dir, &Command::Status).await? {
             Answer::Status(s) => show(&s),
-            _ => bail!("risposta inattesa"),
+            _ => bail!("unexpected answer"),
         },
-        Cosa::Togli { nome } => {
+        Action::Remove { name } => {
             let mut c = control::Client::open(&dir).await?;
-            as_owner(&mut c, |p| Command::Remove(nome.clone(), p)).await?;
+            as_owner(&mut c, |p| Command::Remove(name.clone(), p)).await?;
             println!(
-                "«{nome}» è stato tolto e i suoi collegamenti sono chiusi.\nGli altri cambiano indirizzo da soli: quelli che «{nome}» conosceva non servono più.\nI dispositivi spenti lo sapranno quando tornano in rete. Ciò che «{nome}» ha già copiato resta suo."
+                "“{name}” has been removed and its connections are closed.\nThe others change address on their own: the ones “{name}” knew are now useless.\nDevices that are off will learn this when they come back. What “{name}” already copied stays with it."
             );
         }
-        Cosa::Esponi {
-            porta,
-            solo,
-            chiudi: false,
+        Action::Expose {
+            port,
+            only,
+            close: false,
         } => {
-            control::call(&dir, &Command::Expose(porta, solo.clone())).await?;
-            let who = if solo.is_empty() {
-                "da tutti i tuoi dispositivi, e solo da loro".into()
+            control::call(&dir, &Command::Expose(port, only.clone())).await?;
+            let who = if only.is_empty() {
+                "from all your devices, and only from them".into()
             } else {
-                format!("solo da: {}", solo.join(", "))
+                format!("only from: {}", only.join(", "))
             };
             println!(
-                "La porta {porta} di questo PC è raggiungibile {who}.\nPer smettere: stray esponi {porta} --chiudi"
+                "Port {port} on this computer can be reached {who}.\nTo stop: stray expose {port} --close"
             );
         }
-        Cosa::Esponi {
-            porta,
-            chiudi: true,
-            ..
+        Action::Expose {
+            port, close: true, ..
         } => {
-            control::call(&dir, &Command::Unexpose(porta)).await?;
-            println!("La porta {porta} non è più raggiungibile.");
+            control::call(&dir, &Command::Unexpose(port)).await?;
+            println!("Port {port} can no longer be reached.");
         }
-        Cosa::Collega {
-            servizio,
-            porta,
-            chiudi,
+        Action::Connect {
+            service,
+            local,
+            close,
         } => {
-            let (device, port) = servizio
+            let (device, port) = service
                 .rsplit_once(':')
                 .and_then(|(d, p)| Some((d.to_owned(), p.parse::<u16>().ok()?)))
-                .context("scrivi il servizio come NOME:PORTA, per esempio pc-casa:8080")?;
-            if chiudi {
+                .context("write the service as NAME:PORT, for example home-pc:8080")?;
+            if close {
                 control::call(&dir, &Command::Disconnect(device, port)).await?;
-                println!("Collegamento a {servizio} chiuso.");
+                println!("Connection to {service} closed.");
             } else if let Answer::Forward(f) =
-                control::call(&dir, &Command::Connect(device, port, porta)).await?
+                control::call(&dir, &Command::Connect(device, port, local)).await?
             {
                 println!(
-                    "{servizio} è aperto qui: 127.0.0.1:{}\nSe è una pagina web: http://127.0.0.1:{}\n\n{BROWSER_WARNING}",
+                    "{service} is open here: 127.0.0.1:{}\nIf it is a web page: http://127.0.0.1:{}\n\n{BROWSER_WARNING}",
                     f.local, f.local
                 );
             }
@@ -374,7 +361,7 @@ async fn run(cli: Cli) -> Result<()> {
 async fn start(dir: &Path) -> Result<()> {
     let node = Node::start(dir).await?;
     let name = node.status().network;
-    println!("Rete privata «{name}», modalità Solo Tor. Mi collego a Tor…");
+    println!("Private network “{name}”, Tor only. Connecting to Tor…");
     let watch = {
         let node = node.clone();
         async move {
@@ -384,10 +371,10 @@ async fn start(dir: &Path) -> Result<()> {
                 if last != Some(s.tor_ready) {
                     match (s.tor_ready, last) {
                         (true, _) => println!(
-                            "Collegato. La rete è attiva finché lasci aperto questo programma."
+                            "Connected. The network is up as long as you keep this program open."
                         ),
                         (false, Some(_)) => println!(
-                            "Tor non è raggiungibile: i collegamenti sono fermi, non uso altre strade."
+                            "Tor cannot be reached: connections are paused, no other path will be used."
                         ),
                         (false, None) => {}
                     }
@@ -405,36 +392,37 @@ async fn start(dir: &Path) -> Result<()> {
         _ = term.recv() => Ok(()),
     };
     node.shutdown().await;
-    println!("Fermato.");
+    println!("Stopped.");
     result
 }
 
 async fn invite(dir: &Path) -> Result<()> {
     let mut c = control::Client::open(dir).await?;
     let Answer::Invite(code) = as_owner(&mut c, Command::Invite).await? else {
-        bail!("risposta inattesa")
+        bail!("unexpected answer")
     };
     if std::io::stdout().is_terminal() {
         qr(&code);
     }
-    println!("Codice dell'invito: {code}\n");
+    println!("Invite code: {code}\n");
     println!(
-        "Sull'altro dispositivo: stray entra --nome NOME\nVale una volta, per 10 minuti. È un segreto: dallo solo a chi vuoi far entrare.\nAspetto… (Ctrl-C per annullare)"
+        "On the other device: stray join --name NAME\nIt works once, for 10 minutes. It is a secret: give it only to whoever you want in.\nWaiting… (Ctrl-C to cancel)"
     );
     let Answer::Candidate { name, number } = c.next().await? else {
-        bail!("risposta inattesa")
+        bail!("unexpected answer")
     };
-    println!("\n«{name}» chiede di entrare.\n\n  Numero di controllo: {number}\n");
-    let ok = tokio::task::spawn_blocking(|| yes("L'altro schermo mostra lo stesso numero? [s/N] "))
-        .await?
-        .unwrap_or(false);
+    println!("\n“{name}” wants to join.\n\n  Check number: {number}\n");
+    let ok =
+        tokio::task::spawn_blocking(|| yes("Does the other screen show the same number? [y/N] "))
+            .await?
+            .unwrap_or(false);
     c.ask(&Command::Confirm(ok)).await?;
     println!(
         "{}",
         if ok {
-            format!("Fatto: «{name}» è nella rete.")
+            format!("Done: “{name}” is in the network.")
         } else {
-            "Rifiutato. Nessuno è entrato.".into()
+            "Refused. Nobody got in.".into()
         }
     );
     Ok(())

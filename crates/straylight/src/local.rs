@@ -1,4 +1,4 @@
-//! L'unico punto che usa connessioni di rete non Tor: sempre e solo 127.0.0.1.
+//! The only place that uses non-Tor network connections: 127.0.0.1, always.
 #![allow(clippy::disallowed_methods)]
 use std::net::Ipv4Addr;
 use tokio::net::{TcpListener, TcpStream};

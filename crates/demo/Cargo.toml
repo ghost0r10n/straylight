@@ -1,6 +1,6 @@
 [package]
 name = "demo"
-description = "Dimostrazione locale di Straylight: due dispositivi su un solo PC, con Tor vero"
+description = "Local Straylight demo: two devices on one computer, over real Tor"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -1,4 +1,4 @@
-//! Un solo collegamento tra due dispositivi, con molti canali (`yamux`).
+//! A single link between two devices, carrying many streams (`yamux`).
 use crate::error::{Error, Result};
 use crate::keys::DeviceId;
 use std::io;
@@ -65,7 +65,7 @@ impl Link {
     pub fn is_open(&self) -> bool {
         !self.closed.is_cancelled()
     }
-    /// Chiude subito tutto, compresi i canali aperti.
+    /// Closes everything at once, open streams included.
     pub fn close(&self) {
         self.closed.cancel();
     }
@@ -94,7 +94,7 @@ async fn drive(
             if waiting.is_some() {
                 match conn.poll_new_outbound(cx) {
                     Poll::Ready(Ok(s)) => {
-                        let _ = waiting.take().expect("appena controllato").send(s);
+                        let _ = waiting.take().expect("just checked").send(s);
                         continue;
                     }
                     Poll::Ready(Err(_)) => return Poll::Ready(()),
@@ -102,7 +102,7 @@ async fn drive(
                 }
             }
             match conn.poll_next_inbound(cx) {
-                // se la coda e' piena il canale viene lasciato, cioe' rifiutato
+                // if the queue is full the stream is dropped, that is, refused
                 Poll::Ready(Some(Ok(s))) => {
                     drop(inbound.try_send(Stream::new(s, &closed, &active)))
                 }
@@ -115,8 +115,8 @@ async fn drive(
     closed.cancel();
 }
 
-/// Un canale aperto verso un servizio di un altro dispositivo.
-/// Se il dispositivo viene tolto, letture e scritture falliscono subito.
+/// An open stream to a service on another device.
+/// If the device is removed, reads and writes fail at once.
 pub struct Stream {
     io: Compat<yamux::Stream>,
     closed: Pin<Box<WaitForCancellationFutureOwned>>,
@@ -138,7 +138,7 @@ impl Stream {
             self.is_closed = true;
             return Err(io::Error::new(
                 io::ErrorKind::ConnectionAborted,
-                "collegamento chiuso",
+                "connection closed",
             ));
         }
         Ok(())

@@ -1,6 +1,6 @@
 [package]
 name = "stray"
-description = "Straylight da riga di comando"
+description = "Straylight on the command line"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

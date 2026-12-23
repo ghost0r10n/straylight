@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Straylight: take back the free network</title>
+<meta name="description" content="A private network between your own devices, carried by Tor. No account, no company in the middle.">
+<meta property="og:title" content="Take back the free network">
+<meta property="og:description" content="Straylight connects your own devices through Tor. Only the ones you invite can come in.">
+<meta property="og:image" content="https://ghost0r10n.github.io/straylight/preview.png">
+<meta name="theme-color" content="#1c3a5b">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f374d'/%3E%3Crect x='9' y='9' width='14' height='14' rx='2' fill='%23ffc94d'/%3E%3C/svg%3E">
+<style>
+@font-face{font-family:Bricolage;src:url(bricolage.woff2) format("woff2");font-weight:200 800;font-display:swap}
+:root{--ink:#162b3d;--quiet:#4b6375;--ground:#eaf1f3;--card:#fbfdfd;--line:#bccdd4;--sea:#0f6473;--sun:#ffc94d;--brick:#a8452f;--night:#1f374d;color-scheme:light}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--ground);color:var(--ink);font:400 1.125rem/1.6 Bricolage,"Segoe UI",system-ui,sans-serif}
+a{color:var(--sea);text-underline-offset:3px}
+h1,h2,h3,p{margin:0}
+.wrap{max-width:1120px;margin:auto;padding-inline:24px}
+:focus-visible{outline:3px solid var(--sun);outline-offset:3px;border-radius:4px}
+.sky{background:linear-gradient(#1c3a5b 0,#3f638a 42%,#b98f92 74%,#f0b98a 92%);color:#fff;display:flex;flex-direction:column;min-height:100svh;overflow:hidden}
+nav{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:22px 0}
+nav b{font-size:1.25rem;font-weight:700}
+nav a{color:#fff}
+nav div{display:flex;gap:26px}
+h1{font-size:clamp(2.9rem,8.4vw,6.6rem);line-height:.96;font-weight:800;letter-spacing:-.035em;max-width:11ch;margin:clamp(20px,5vh,56px) 0 22px;text-wrap:balance}
+.lead{font-size:clamp(1.15rem,1.9vw,1.4rem);line-height:1.45;max-width:35ch}
+.go{display:flex;flex-wrap:wrap;gap:12px;margin:28px 0 24px}
+.btn{font:inherit;font-weight:700;display:inline-flex;align-items:center;min-height:50px;padding:0 22px;border-radius:10px;background:var(--sun);color:#1b2533;text-decoration:none;border:2px solid var(--sun);cursor:pointer}
+.btn.line{background:transparent;color:#fff;border-color:#ffffffa6}
+.btn:hover{filter:brightness(1.07)}
+#town{display:block;width:100%;flex:none;height:min(56vh,62vw);min-height:min(340px,62vw);margin-top:auto}
+#town .w{fill:#f7d58c;opacity:.62}
+#town text{font:700 26px Bricolage,sans-serif;fill:#fff}
+#beam,#beam-soft{fill:none;stroke:#fff3cd;stroke-width:4;stroke-linejoin:round;stroke-linecap:round}
+#beam-soft{stroke:#ffc94d;stroke-width:16;opacity:.28}
+#halos circle{fill:#ffe59a;stroke:#ffc94d;stroke-opacity:.35;stroke-width:14}
+.under{background:#182c3f;color:#dbe6ec}
+.under .wrap{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;justify-content:space-between;padding-top:18px;padding-bottom:18px}
+.under p{max-width:62ch}
+.under .btn{min-height:44px}
+section{padding-top:clamp(64px,10vw,120px)}
+h2{font-size:clamp(2rem,4.6vw,3.4rem);line-height:1.05;letter-spacing:-.025em;font-weight:800;max-width:18ch;text-wrap:balance}
+.say{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:28px 64px}
+.say div{display:grid;gap:20px;font-size:1.25rem;line-height:1.55;max-width:56ch}
+.say strong{font-weight:700}
+.uses{list-style:none;margin:40px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:0 36px}
+.uses li{border-top:3px solid var(--ink);padding:16px 0 28px}
+.uses b{display:block;font-size:1.3rem;line-height:1.25;margin-bottom:6px}
+.uses span{color:var(--quiet)}
+.steps{list-style:none;padding:0;margin:44px 0 0;display:grid;gap:30px}
+.steps>li{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:14px 64px;align-items:start}
+.steps h3{font-size:1.45rem;line-height:1.25;margin-bottom:6px}
+.steps p{color:var(--quiet);max-width:46ch}
+pre{margin:0;background:var(--night);color:#eaf1f3;border-radius:12px;padding:18px 20px;overflow-x:auto;font:500 .98rem/1.65 ui-monospace,Menlo,Consolas,monospace}
+pre i{font-style:normal;color:#ffd97f}
+.note{margin-top:34px;color:var(--quiet);max-width:68ch}
+figure{margin:56px 0 0}
+figure img{display:block;width:100%;height:auto;border-radius:14px;border:1px solid var(--line)}
+figcaption{color:var(--quiet);margin-top:14px;max-width:70ch}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:40px}
+.two div{background:var(--card);border-radius:16px;padding:28px 30px 30px}
+.two h3{font-size:1.45rem;margin-bottom:14px}
+.two ul{margin:0;padding:0 0 0 20px;display:grid;gap:12px}
+.two .yes ::marker{color:var(--sea)}.two .no ::marker{color:var(--brick)}
+.back{margin-top:clamp(64px,10vw,120px);background:var(--sun);color:#1b2533;padding:clamp(56px,8vw,96px) 0}
+.back p{font-size:1.25rem;max-width:54ch;margin:20px 0 28px}
+.back .btn{background:#1b2533;color:#fff;border-color:#1b2533}.back .btn.line{background:transparent;color:#1b2533}
+footer{background:var(--night);color:#c6d5de;padding:36px 0 44px;font-size:1rem}
+footer .wrap{display:grid;gap:10px}
+footer a{color:#fff}
+@media (max-width:760px){nav div{gap:18px}.hide{display:none}.say,.steps>li,.two{grid-template-columns:minmax(0,1fr)}#town{margin-top:28px;height:66vw}.sky{min-height:0}#town text{font-size:32px}.two div{padding:24px 22px}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="sky">
+  <div class="wrap" style="width:100%">
+    <nav aria-label="Main"><b>Straylight</b><div><a class="hide" href="#how">How it works</a><a class="hide" href="#limits">Limits</a><a href="https://github.com/ghost0r10n/straylight">GitHub</a></div></nav>
+    <h1>Take back the free network.</h1>
+    <p class="lead">Straylight connects your own devices through Tor. Only the ones you invite can come in.</p>
+    <div class="go"><a class="btn" href="https://github.com/ghost0r10n/straylight">Get the code</a><a class="btn line" href="#how">See how it works</a></div>
+  </div>
+  <svg id="town" viewBox="0 0 1600 640" preserveAspectRatio="xMidYMax slice" role="img" aria-label="A village at dusk. A beam of light travels from a house to a laptop, passing through the lit windows of other houses."><g><path fill="#5c7993" d="M34 334V294h34V334z"/><path fill="#2f4a65" d="M31 294L51 278L71 294z"/><rect class="w" x="47" y="300" width="7" height="7" rx="1.5"/><path fill="#546f8a" d="M141 339V302h34V339z"/><path fill="#2f4a65" d="M138 302L158 286L178 302z"/><rect class="w" x="155" y="309" width="7" height="7" rx="1.5"/><path fill="#5c7993" d="M233 334V296h34V334z"/><path fill="#2f4a65" d="M230 296L250 281L270 296z"/><rect class="w" x="247" y="303" width="7" height="7" rx="1.5"/><path fill="#546f8a" d="M374 324V290h29V324z"/><path fill="#2f4a65" d="M371 290L389 274L406 290z"/><rect class="w" x="385" y="296" width="7" height="7" rx="1.5"/><path fill="#5c7993" d="M440 321V284h37V321z"/><path fill="#2f4a65" d="M437 284L459 268L480 284z"/><rect class="w" x="455" y="290" width="7" height="7" rx="1.5"/><path fill="#546f8a" d="M544 320V280h38V320z"/><path fill="#2f4a65" d="M541 280L563 264L585 280z"/><rect class="w" x="559" y="287" width="7" height="7" rx="1.5"/><path fill="#5c7993" d="M684 311V278h35V311z"/><path fill="#2f4a65" d="M681 278L701 263L722 278z"/><rect class="w" x="698" y="285" width="7" height="7" rx="1.5"/><path fill="#546f8a" d="M758 300V268h34V300z"/><path fill="#2f4a65" d="M755 268L775 253L795 268z"/><rect class="w" x="771" y="275" width="7" height="7" rx="1.5"/><path fill="#5c7993" d="M875 282V250h31V282z"/><path fill="#2f4a65" d="M872 250L891 235L909 250z"/><rect class="w" x="887" y="257" width="7" height="7" rx="1.5"/><path fill="#546f8a" d="M995 275V236h33V275z"/><path fill="#2f4a65" d="M992 236L1011 220L1031 236z"/><rect class="w" x="1008" y="243" width="7" height="7" rx="1.5"/><path fill="#5c7993" d="M1104 286V250h35V286z"/><path fill="#2f4a65" d="M1100 250L1121 235L1142 250z"/><rect class="w" x="1118" y="257" width="7" height="7" rx="1.5"/><path fill="#546f8a" d="M1219 305V271h33V305z"/><path fill="#2f4a65" d="M1215 271L1235 255L1255 271z"/><rect class="w" x="1232" y="278" width="7" height="7" rx="1.5"/><path fill="#5c7993" d="M1340 318V278h38V318z"/><path fill="#2f4a65" d="M1337 278L1359 263L1382 278z"/><rect class="w" x="1356" y="285" width="7" height="7" rx="1.5"/><path fill="#546f8a" d="M1435 320V287h32V320z"/><path fill="#2f4a65" d="M1432 287L1451 271L1470 287z"/><rect class="w" x="1447" y="294" width="7" height="7" rx="1.5"/><path fill="#5c7993" d="M1521 321V283h29V321z"/><path fill="#2f4a65" d="M1518 283L1536 267L1553 283z"/><rect class="w" x="1532" y="289" width="7" height="7" rx="1.5"/><path fill="#41607f" d="M0 640L0 317 L40 323 L80 327 L120 329 L160 329 L200 327 L240 325 L280 321 L320 318 L360 315 L400 313 L440 312 L480 311 L520 311 L560 310 L600 309 L640 307 L680 303 L720 299 L760 293 L800 286 L840 279 L880 273 L920 268 L960 266 L1000 265 L1040 267 L1080 271 L1120 276 L1160 282 L1200 289 L1240 295 L1280 301 L1320 305 L1360 308 L1400 309 L1440 310 L1480 311 L1520 311 L1560 312 L1600 314L1600 640z"/><path fill="#46627c" d="M28 420V375h48V420z"/><path fill="#22394f" d="M24 375L52 355L80 375z"/><rect class="w" x="48" y="384" width="9" height="9" rx="1.5"/><path fill="#3f5a74" d="M171 413V373h48V413z"/><path fill="#22394f" d="M167 373L195 353L223 373z"/><rect class="w" x="191" y="382" width="9" height="9" rx="1.5"/><path fill="#46627c" d="M246 410V364h48V410z"/><path fill="#22394f" d="M242 364L271 344L299 364z"/><rect class="w" x="266" y="373" width="9" height="9" rx="1.5"/><path fill="#3f5a74" d="M404 394V353h42V394z"/><path fill="#22394f" d="M400 353L425 333L450 353z"/><rect class="w" x="421" y="361" width="9" height="9" rx="1.5"/><path fill="#46627c" d="M498 378V335h47V378z"/><path fill="#22394f" d="M494 335L521 315L548 335z"/><rect class="w" x="517" y="343" width="9" height="9" rx="1.5"/><path fill="#3f5a74" d="M587 369V317h41V369z"/><path fill="#22394f" d="M583 317L607 297L632 317z"/><rect class="w" x="603" y="326" width="9" height="9" rx="1.5"/><path fill="#46627c" d="M737 379V336h38V379z"/><path fill="#22394f" d="M733 336L756 316L779 336z"/><rect class="w" x="752" y="345" width="9" height="9" rx="1.5"/><path fill="#3f5a74" d="M818 395V345h38V395z"/><path fill="#22394f" d="M814 345L836 325L859 345z"/><rect class="w" x="832" y="353" width="9" height="9" rx="1.5"/><path fill="#46627c" d="M933 417V371h44V417z"/><path fill="#22394f" d="M929 371L955 351L981 371z"/><rect class="w" x="950" y="380" width="9" height="9" rx="1.5"/><path fill="#3f5a74" d="M1047 426V384h46V426z"/><path fill="#22394f" d="M1043 384L1070 364L1097 384z"/><rect class="w" x="1065" y="393" width="9" height="9" rx="1.5"/><path fill="#46627c" d="M1188 426V381h38V426z"/><path fill="#22394f" d="M1184 381L1207 361L1231 381z"/><rect class="w" x="1203" y="389" width="9" height="9" rx="1.5"/><path fill="#3f5a74" d="M1279 428V376h40V428z"/><path fill="#22394f" d="M1275 376L1299 356L1323 376z"/><rect class="w" x="1295" y="385" width="9" height="9" rx="1.5"/><path fill="#46627c" d="M1424 436V385h41V436z"/><path fill="#22394f" d="M1420 385L1444 365L1469 385z"/><rect class="w" x="1440" y="394" width="9" height="9" rx="1.5"/><path fill="#3f5a74" d="M1507 436V385h42V436z"/><path fill="#22394f" d="M1503 385L1528 365L1553 385z"/><rect class="w" x="1523" y="393" width="9" height="9" rx="1.5"/><path fill="#2f4c68" d="M0 640L0 412 L40 408 L80 405 L120 402 L160 401 L200 400 L240 399 L280 397 L320 394 L360 390 L400 385 L440 378 L480 372 L520 365 L560 360 L600 357 L640 356 L680 357 L720 361 L760 367 L800 374 L840 383 L880 391 L920 399 L960 405 L1000 409 L1040 412 L1080 413 L1120 414 L1160 413 L1200 413 L1240 413 L1280 415 L1320 416 L1360 419 L1400 421 L1440 423 L1480 424 L1520 423 L1560 420 L1600 415L1600 640z"/></g><path fill="#35506a" d="M56 503V437h48V503z"/><path fill="#13263a" d="M51 437L80 412L109 437z"/><rect class="w" x="75" y="448" width="11" height="11" rx="1.5"/><path fill="#2d4761" d="M178 492V430h50V492z"/><path fill="#13263a" d="M173 430L203 405L233 430z"/><rect class="w" x="198" y="441" width="11" height="11" rx="1.5"/><path fill="#35506a" d="M609 539V480h47V539z"/><path fill="#13263a" d="M604 480L632 455L661 480z"/><rect class="w" x="627" y="491" width="11" height="11" rx="1.5"/><path fill="#2d4761" d="M759 540V484h56V540z"/><path fill="#13263a" d="M754 484L787 459L819 484z"/><rect class="w" x="781" y="495" width="11" height="11" rx="1.5"/><path fill="#35506a" d="M912 537V479h61V537z"/><path fill="#13263a" d="M907 479L943 454L979 479z"/><rect class="w" x="938" y="490" width="11" height="11" rx="1.5"/><path fill="#2d4761" d="M1065 539V486h60V539z"/><path fill="#13263a" d="M1060 486L1095 461L1130 486z"/><rect class="w" x="1089" y="497" width="11" height="11" rx="1.5"/><path fill="#2d4761" d="M1374 502V448h59V502z"/><path fill="#13263a" d="M1369 448L1403 423L1438 448z"/><rect class="w" x="1398" y="459" width="11" height="11" rx="1.5"/><path fill="#35506a" d="M1482 491V426h58V491z"/><path fill="#13263a" d="M1477 426L1511 401L1545 426z"/><rect class="w" x="1506" y="437" width="11" height="11" rx="1.5"/><path fill="#1f374d" d="M0 640L0 495 L40 491 L80 487 L120 483 L160 479 L200 477 L240 475 L280 476 L320 479 L360 483 L400 489 L440 496 L480 503 L520 510 L560 516 L600 521 L640 524 L680 525 L720 525 L760 524 L800 523 L840 522 L880 521 L920 521 L960 521 L1000 522 L1040 523 L1080 523 L1120 523 L1160 521 L1200 518 L1240 513 L1280 507 L1320 501 L1360 494 L1400 487 L1440 481 L1480 477 L1520 475 L1560 475 L1600 476L1600 640z"/><path fill="#f3e3c6" d="M371 518V442h88V518z"/><path fill="#b4513a" d="M361 442L415 398L469 442z"/><rect x="401" y="450" width="28" height="28" rx="2" fill="#ffc94d"/><path d="M415 450v28M401 464h28" stroke="#b4513a" stroke-width="3"/><text x="415" y="550" text-anchor="middle">home</text><rect x="1147" y="463" width="76" height="50" rx="6" fill="#0f2233" stroke="#f3e3c6" stroke-width="5"/><path d="M1129 517h112l-9 11h-94z" fill="#f3e3c6"/><rect x="1155" y="471" width="60" height="34" rx="2" fill="#ffc94d"/><text x="1185" y="577" text-anchor="middle">you</text><path id="beam-soft" d="M415 464L521 348L775 279L891 261L1070 397L1185 488"/><path id="beam" d="M415 464L521 348L775 279L891 261L1070 397L1185 488"/><g id="halos"><circle cx="521" cy="348" r="13"/><circle cx="775" cy="279" r="13"/><circle cx="891" cy="261" r="13"/><circle cx="1070" cy="397" r="13"/></g></svg>
+</header>
+<div class="under"><div class="wrap"><p>Every lit window is a computer lent by a volunteer. Your message passes through several of them, and no single one sees the whole journey.</p><button class="btn line" id="again" hidden>Take another path</button></div></div>
+<main>
+<section class="wrap say">
+  <h2>It was always meant for everyone.</h2>
+  <div>
+    <p>Tor is thousands of computers lent by volunteers, so that people can talk without being watched. Along the way it got a scary reputation, and most people never tried it.</p>
+    <p>We want it back in ordinary life. Family photos. A document for a colleague. Your mother’s printer, on a Sunday.</p>
+    <p><strong>Wanting some privacy is normal. The network that gives it to you should feel normal too.</strong></p>
+  </div>
+</section>
+<section class="wrap">
+  <h2>Ordinary things, on your own terms</h2>
+  <ul class="uses">
+    <li><b>Photos from home</b><span>Look at the ones on the home computer while you are away.</span></li>
+    <li><b>Your own server</b><span>Use it from anywhere without putting it on the Internet.</span></li>
+    <li><b>A parent’s computer</b><span>Lend a hand from far away.</span></li>
+    <li><b>A small office</b><span>Share documents among a few people.</span></li>
+  </ul>
+  <p class="note">No account, no company in the middle, nothing to pay, nothing to change on your router. Straylight collects no data. Neither does this page.</p>
+</section>
+<section class="wrap" id="how">
+  <h2>Three steps, two devices</h2>
+  <ol class="steps">
+    <li><div><h3>1. Create your network</h3><p>On the home computer. You get a recovery key to write on paper, in case that computer breaks.</p></div><pre>stray <i>create</i> home --name home-pc
+stray <i>start</i></pre></li>
+    <li><div><h3>2. Invite the laptop</h3><p>The code works once, for ten minutes. Both screens show the same number: if it matches, you say yes.</p></div><pre><span># on the home computer</span>
+stray <i>invite</i>
+<span># on the laptop</span>
+stray <i>join</i> --name laptop
+stray <i>start</i></pre></li>
+    <li><div><h3>3. Open something</h3><p>Share one service with the devices you choose. Everything else stays closed.</p></div><pre><span># on the home computer</span>
+stray <i>expose</i> 8080 --to laptop
+<span># on the laptop</span>
+stray <i>connect</i> home-pc:8080</pre></li>
+  </ol>
+  <p class="note">Linux and a terminal for now. You build it from source with Rust: <a href="https://github.com/ghost0r10n/straylight#install">instructions on GitHub</a>.</p>
+  <figure><img src="demo.png" width="1280" height="860" loading="lazy" alt="The Straylight demo: on the left the home PC shares its photos, on the right the laptop shows six landscapes that arrived through Tor."><figcaption>The demo that comes with the code: two pretend devices on one computer, really connected through Tor. The photos are drawings.</figcaption></figure>
+</section>
+<section class="wrap" id="limits">
+  <h2>What it can do, and what it can’t</h2>
+  <div class="two">
+    <div class="yes"><h3>It protects</h3><ul><li>What your devices say to each other. Nobody in between can read it.</li><li>The door. Whoever you did not invite stays out, even with the address.</li><li>Your Internet address, which it does not tell to your other devices.</li><li>You after a goodbye. Remove a device and all the others move to new addresses.</li></ul></div>
+    <div class="no"><h3>It does not</h3><ul><li>Make you invisible. Whoever runs your connection can see that you use Tor.</li><li>Suit people who would be in danger if discovered.</li><li>Fix an infected device, or defend you from someone you invited.</li><li>Move big files quickly. Expect about a third of a megabyte per second, and now and then a download that stalls.</li></ul></div>
+  </div>
+  <p class="note"><strong>This is a test version.</strong> No outside expert has reviewed its security yet, so do not rely on it for anything sensitive. If you know how to look for flaws, <a href="https://github.com/ghost0r10n/straylight/blob/main/SECURITY.md">we would love your eyes on it</a>. In some countries and on some networks Tor is blocked or forbidden: check first.</p>
+</section>
+<div class="back"><div class="wrap"><h2>Taking it back means giving something back.</h2><p>The network runs on donated computers and donated bandwidth. If it carries your photos home, help carry someone else’s.</p><div class="go"><a class="btn" href="https://community.torproject.org/relay/">Run a relay</a><a class="btn line" href="https://donate.torproject.org/">Donate to Tor</a></div></div></div>
+</main>
+<footer><div class="wrap"><p>Straylight is free software, under the MIT or Apache-2.0 licence. <a href="https://github.com/ghost0r10n/straylight">Source code</a></p><p>It is not a Tor Project product and is not endorsed by the Tor Project.</p></div></footer>
+<script>
+(() => {
+  const lamps = [[459,294],[521,348],[563,290],[607,330],[701,289],[756,349],[775,279],[836,358],[891,261],[955,384],[1011,246],[1070,397],[1121,260]], from = [415, 464], to = [1185, 488], $ = id => document.getElementById(id);
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches, stops = 4, span = (to[0] - from[0] - 80) / stops;
+  let last = "", timer;
+  const pick = () => { for (;;) {
+    const p = Array.from({length: stops}, (_, i) => { const a = from[0] + 40 + i * span, c = lamps.filter(l => l[0] >= a && l[0] < a + span); return c[Math.floor(Math.random() * c.length)]; });
+    if (String(p) !== last) { last = String(p); return p; } } };
+  const go = () => {
+    clearTimeout(timer);
+    const p = pick(), d = "M" + [from, ...p, to].map(q => q.join(" ")).join("L"), len = [$("beam"), $("beam-soft")].map(b => (b.setAttribute("d", d), b.getTotalLength()))[0];
+    $("halos").innerHTML = p.map(q => `<circle cx="${q[0]}" cy="${q[1]}" r="13"/>`).join("");
+    if (still) return;
+    for (const b of [$("beam"), $("beam-soft")]) { b.style.strokeDasharray = len; b.animate([{strokeDashoffset: len}, {strokeDashoffset: 0}], {duration: 1500, easing: "ease-in-out"}); }
+    let run = 0, prev = from;
+    p.forEach((q, i) => { run += Math.hypot(q[0] - prev[0], q[1] - prev[1]); prev = q; $("halos").children[i].animate([{opacity: 0}, {opacity: 1}], {duration: 250, delay: 1500 * run / len - 100, fill: "backwards"}); });
+    timer = setTimeout(() => document.hidden ? (timer = setTimeout(go, 6000)) : go(), 6000);
+  };
+  $("again").hidden = false; $("again").onclick = go; go();
+})();
+</script>
+</body>
+</html>

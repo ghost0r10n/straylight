@@ -1,0 +1,85 @@
+# Design
+Status: version 0.2.0. Covers the Tor only mode, the only one that exists. Numbers are in [MEASUREMENTS.md](MEASUREMENTS.md).
+
+## Choices
+| Topic | Choice | Why |
+|---|---|---|
+| Tor | Arti, inside the program | No separate program, suitable for Android, faster starts in our test. Replaceable: a single place in the code uses it |
+| Links | One per pair of devices, with many streams | Avoids rebuilding the path, Arti's weak spot |
+| Large files | A second path, never more than two. **Not done yet** | The third and fourth do not help |
+| Encryption between devices | Noise, through `snow`; streams with `yamux` | Known and proven. It comes on top of Tor's own |
+| Network | Names and ports. No private IPs for now | No administrator rights |
+| Mode | Chosen at creation, cannot change | Nobody can downgrade a Tor only network |
+| Tor path | Full defence (`vanguards` in Full mode) | An option Arti provides; its default is the light one. Makes it harder to walk back hop by hop to our IP. Costs about 40% of file speed |
+| Compression | None | Risk of leaking information, little gain on files that are already compressed |
+| Licence | MIT or Apache-2.0, at your choice | Same as Arti and iroh |
+
+## Keys
+- **Device:** one key per network, created on the spot, never sent.
+- **Address:** each device picks and signs its own .onion address. The others pass it along with the list, so the owner need not be online.
+- **Owner:** signs the device list. Lives on the device that creates the network. It can be locked by a password (Argon2id and XChaCha20-Poly1305, RustCrypto libraries), asked for at every invite and removal: the open key stays in memory only for that operation.
+- **Recovery:** shown only once, to be kept away from the computer. Its only use is naming a new owner. Whoever steals it controls the network.
+
+Keys live in files only the user can read, never in the logs. They do not protect against a malicious program running as the same user. The password protects the owner key if the files are copied, not if someone watches the keyboard. If it is set later, the old key in the clear may still be recoverable from the disk: better to choose one at creation.
+
+## Invite
+1. The owner creates a code: it works once and expires in 10 minutes (the first connection can take 2).
+2. The code leads to a temporary address, used only for invites.
+3. Both screens show the same 6-digit number; the owner compares and confirms. Someone who steals the code and gets in the middle has a one in a million chance that the numbers match.
+4. The new device enters the signed list. The temporary address disappears.
+
+## Removing a device
+- The owner signs a new list with a higher number. An older list is always refused.
+- Connected devices receive it and close their links to the removed one at once. Devices also pass it on to each other.
+- Every remaining device picks a new random address. The old one goes off when everyone knows the new one, after 30 minutes at most.
+- **Limit:** a device that was off does not know until it meets an updated one. When it comes back it first asks the others for the list, then accepts links. If it only finds the removed device it cannot notice: `list` shows how old the list is.
+- Whoever returns after a long absence only knows dead addresses: the others call it, with waits of up to 5 minutes. If two devices are left without an up-to-date acquaintance in common, they find each other only when one returns.
+- Removing does not erase what the device already copied.
+
+## Permissions
+A service is open to every device in the network, or only to the ones named (`expose 8080 --to laptop`). The permission follows the device's key, not its name. Changing it closes at once the links of whoever loses it; when the last allowed device is removed, the service closes.
+
+## Failures
+| What happens | Effect |
+|---|---|
+| Tor blocked or down | We stop and say so. Never a direct connection |
+| Owner off | The network works, without invites or removals |
+| Owner lost | The recovery key names another one. Without it, start a new network |
+| Service unreachable for 5 minutes | It restarts by itself |
+| File interrupted | Depends on the program in use: Straylight does not transfer files itself yet |
+
+## What it protects and what it does not
+**Protects:** contents, keeping strangers out, the IP address from other devices.
+
+**Does not protect:**
+- from a registered device that is infected or malicious;
+- from a site opened from another device: in a normal browser it can find out your IP. This must be said before opening it;
+- from an exposed service that reveals the computer's IP or name by itself;
+- from other programs on your computer, which can use the ports open on 127.0.0.1;
+- the fact that you use Tor can be seen, and an adversary able to watch much of the network is out of reach.
+
+## Targets, to check again at every version
+| Measure | Typical | Worst case |
+|---|---|---|
+| From network created to device inside | 20 s | 2 minutes, with visible progress |
+| Reconnection | 2 s | 15 s |
+| Message, round trip | 0.5 s | 2 s |
+| 10 MB file | 1 MB/s | 0.4 MB/s |
+| Removal, connected devices | 1 s | 3 s |
+| Destinations outside Tor | 0 | 0 |
+
+Version 0.2.0 misses the speed and delay targets: that is the price of the full path defence.
+
+## Out of scope for now
+Hybrid mode, private IPs, Android, graphical interface, sending files, networks where Tor is blocked. Linux only, command line only. `start` has to stay open: the other commands talk to it.
+
+## Still open
+- With the full defence, 3 downloads out of 30 nearly stopped (0 out of 30 without). Cause not established: perhaps slow relays, which this defence keeps for days.
+- Rebuilding the path every few minutes, as one study suggests: not even its authors measured the effect. Only as a separate experiment.
+- Keys of old addresses stay in Arti's local keystore: they are not deleted.
+- Stability of an Arti service running for hours: **not tested**. There is an automatic restart, but we do not know if it is enough.
+- The invite and check number scheme: the first thing an outside review should look at.
+- In Arti, authorised clients are announced as stable, but `arti-client` still lists them among its experimental features.
+- Battery use on Android, not measured.
+- Devices on different connections, not tested.
+- Name: trademarks and namesakes. `stray` is taken on crates.io.

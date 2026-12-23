@@ -1,7 +1,7 @@
-//! Dimostrazione locale: un «PC di casa» e un «portatile» nello stesso programma,
-//! con la vera libreria e il vero Tor. Tutto resta su 127.0.0.1 e in una cartella
-//! temporanea, cancellata all'uscita. Solo se lo chiede chi avvia, la pagina si apre
-//! anche su un secondo indirizzo: `demo 7777 INDIRIZZO`.
+//! Local demo: a "home PC" and a "laptop" inside one program, using the real
+//! library and real Tor. Everything stays on 127.0.0.1 and in a temporary folder
+//! that is deleted on exit. Only if whoever starts it asks for it, the page also
+//! opens on a second address: `demo 7777 ADDRESS`.
 use anyhow::{Context, Result, bail};
 use axum::extract::{Path, Request, State};
 use axum::http::{StatusCode, header};
@@ -18,23 +18,23 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::oneshot;
 
-/// Cio' che la pagina mostra.
+/// What the page shows.
 #[derive(Clone, Default, Serialize)]
 struct View {
-    /// spento, avvio, attivo
+    /// off, starting, on
     pc: &'static str,
-    /// fuori, entra, conferma, avvio, dentro, tolto
-    portatile: &'static str,
+    /// out, joining, confirm, starting, in, removed
+    laptop: &'static str,
     tor_pc: String,
-    tor_portatile: String,
-    recupero: String,
-    codice: String,
-    numero_pc: String,
-    numero_portatile: String,
-    foto: bool,
-    porta: Option<u16>,
-    collegati: bool,
-    errore: String,
+    tor_laptop: String,
+    recovery_key: String,
+    code: String,
+    number_pc: String,
+    number_laptop: String,
+    photos: bool,
+    port: Option<u16>,
+    linked: bool,
+    error: String,
 }
 #[derive(Default)]
 struct Demo {
@@ -42,7 +42,7 @@ struct Demo {
     pc: Option<Node>,
     laptop: Option<Node>,
     confirm: Option<oneshot::Sender<bool>>,
-    /// cambia a ogni «ricomincia»: il lavoro vecchio non tocca lo stato nuovo
+    /// changes at every restart: old work does not touch the new state
     run: u32,
     laptops: u32,
 }
@@ -50,7 +50,7 @@ struct Demo {
 struct App {
     demo: Arc<Mutex<Demo>>,
     dir: Arc<tempfile::TempDir>,
-    /// nomi con cui la pagina puo' essere chiamata
+    /// names the page may be called by
     hosts: Arc<Vec<String>>,
     photos_port: u16,
 }
@@ -60,7 +60,7 @@ impl App {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
-    /// Modifica lo stato solo se la dimostrazione e' ancora la stessa.
+    /// Changes the state only if this is still the same demo run.
     fn update(&self, run: u32, f: impl FnOnce(&mut Demo)) -> bool {
         let mut d = self.lock();
         let same = d.run == run;
@@ -72,7 +72,7 @@ impl App {
     fn folder(&self, name: &str, run: u32) -> std::path::PathBuf {
         self.dir.path().join(format!("{name}-{run}"))
     }
-    /// Esegue in sottofondo e mostra l'eventuale errore nella pagina.
+    /// Runs in the background and shows any error on the page.
     fn background(
         &self,
         run: u32,
@@ -83,7 +83,7 @@ impl App {
         tokio::spawn(async move {
             if let Err(e) = f.await {
                 me.update(run, |d| {
-                    d.view.errore = e.to_string();
+                    d.view.error = e.to_string();
                     on_error(d);
                 });
             }
@@ -91,26 +91,26 @@ impl App {
     }
 }
 
-const PC: &str = "pc-casa";
-const LAPTOP: &str = "portatile";
+const PC: &str = "home-pc";
+const LAPTOP: &str = "laptop";
 
 async fn act(app: &App, what: &str) -> Result<()> {
     let (run, pc, laptop) = {
         let mut d = app.lock();
-        d.view.errore.clear();
+        d.view.error.clear();
         (d.run, d.pc.clone(), d.laptop.clone())
     };
     match what {
-        "crea" => {
-            app.update(run, |d| d.view.pc = "avvio");
+        "create" => {
+            app.update(run, |d| d.view.pc = "starting");
             let me = app.clone();
-            app.background(run, |d| d.view.pc = "spento", async move {
+            app.background(run, |d| d.view.pc = "off", async move {
                 let dir = me.folder(PC, run);
-                let recovery = Node::create(&dir, "casa", PC, None)?;
+                let recovery = Node::create(&dir, "home", PC, None)?;
                 let node = Node::start(&dir).await?;
                 let kept = me.update(run, |d| {
-                    d.view.recupero = recovery;
-                    d.view.pc = "attivo";
+                    d.view.recovery_key = recovery;
+                    d.view.pc = "on";
                     d.pc = Some(node.clone());
                 });
                 if !kept {
@@ -119,18 +119,18 @@ async fn act(app: &App, what: &str) -> Result<()> {
                 Ok(())
             });
         }
-        "invita" => {
-            let inv = pc.context("prima crea la rete")?.invite(None).await?;
+        "invite" => {
+            let inv = pc.context("create the network first")?.invite(None).await?;
             app.update(run, |d| {
-                d.view.codice = inv.code();
-                d.view.portatile = "fuori";
+                d.view.code = inv.code();
+                d.view.laptop = "out";
             });
             let me = app.clone();
             app.background(run, forget_invite, async move {
                 let c = inv.wait().await?;
                 let (tx, rx) = oneshot::channel();
                 me.update(run, |d| {
-                    d.view.numero_pc = c.number().into();
+                    d.view.number_pc = c.number().into();
                     d.confirm = Some(tx);
                 });
                 if rx.await.unwrap_or(false) {
@@ -142,22 +142,22 @@ async fn act(app: &App, what: &str) -> Result<()> {
                 Ok(())
             });
         }
-        "entra" => {
+        "join" => {
             let (code, n) = {
                 let mut d = app.lock();
-                if d.view.codice.is_empty() {
-                    bail!("serve un invito dal PC di casa");
+                if d.view.code.is_empty() {
+                    bail!("an invite from the home PC is needed");
                 }
                 d.laptops += 1;
-                d.view.portatile = "entra";
-                (d.view.codice.clone(), d.laptops)
+                d.view.laptop = "joining";
+                (d.view.code.clone(), d.laptops)
             };
             let me = app.clone();
             app.background(
                 run,
                 |d| {
-                    d.view.portatile = "fuori";
-                    d.view.numero_portatile.clear();
+                    d.view.laptop = "out";
+                    d.view.number_laptop.clear();
                 },
                 async move {
                     if let Some(old) = laptop {
@@ -167,21 +167,21 @@ async fn act(app: &App, what: &str) -> Result<()> {
                     let shown = me.clone();
                     Node::join(&dir, &code, LAPTOP, move |number| {
                         shown.update(run, |d| {
-                            d.view.numero_portatile = number.into();
-                            d.view.portatile = "conferma";
+                            d.view.number_laptop = number.into();
+                            d.view.laptop = "confirm";
                         });
                     })
                     .await?;
                     me.update(run, |d| {
-                        d.view.portatile = "avvio";
-                        d.view.numero_portatile.clear();
+                        d.view.laptop = "starting";
+                        d.view.number_laptop.clear();
                     });
-                    // il collegamento usato per entrare deve prima liberare la cartella
+                    // the link used to join must let go of the folder first
                     tokio::time::sleep(Duration::from_secs(2)).await;
                     let node = Node::start(&dir).await?;
                     if !me.update(run, |d| {
                         d.laptop = Some(node.clone());
-                        d.view.portatile = "dentro";
+                        d.view.laptop = "in";
                     }) {
                         node.shutdown().await;
                     }
@@ -189,38 +189,38 @@ async fn act(app: &App, what: &str) -> Result<()> {
                 },
             );
         }
-        "conferma" | "rifiuta" => {
+        "confirm" | "refuse" => {
             let tx = app
                 .lock()
                 .confirm
                 .take()
-                .context("nessuno sta chiedendo di entrare")?;
-            let _ = tx.send(what == "conferma");
+                .context("nobody is asking to join")?;
+            let _ = tx.send(what == "confirm");
         }
-        "foto" => {
-            let pc = pc.context("prima crea la rete")?;
-            let on = !app.lock().view.foto;
+        "photos" => {
+            let pc = pc.context("create the network first")?;
+            let on = !app.lock().view.photos;
             if on {
                 pc.expose(app.photos_port)?
             } else {
                 pc.unexpose(app.photos_port)?
             }
-            app.update(run, |d| d.view.foto = on);
+            app.update(run, |d| d.view.photos = on);
         }
-        "guarda" => {
+        "look" => {
             let f = laptop
-                .context("il portatile non è nella rete")?
+                .context("the laptop is not in the network")?
                 .connect(PC, app.photos_port, None)
                 .await?;
-            app.update(run, |d| d.view.porta = Some(f.local));
+            app.update(run, |d| d.view.port = Some(f.local));
         }
-        "togli" => {
-            pc.context("prima crea la rete")?
+        "remove" => {
+            pc.context("create the network first")?
                 .remove(LAPTOP, None)
                 .await?;
-            app.update(run, |d| d.view.portatile = "tolto");
+            app.update(run, |d| d.view.laptop = "removed");
         }
-        "ricomincia" => {
+        "restart" => {
             {
                 let mut d = app.lock();
                 *d = Demo {
@@ -232,23 +232,23 @@ async fn act(app: &App, what: &str) -> Result<()> {
                 n.shutdown().await;
             }
         }
-        _ => bail!("azione sconosciuta"),
+        _ => bail!("unknown action"),
     }
     Ok(())
 }
 fn fresh() -> Demo {
     Demo {
         view: View {
-            pc: "spento",
-            portatile: "fuori",
+            pc: "off",
+            laptop: "out",
             ..View::default()
         },
         ..Demo::default()
     }
 }
 fn forget_invite(d: &mut Demo) {
-    d.view.codice.clear();
-    d.view.numero_pc.clear();
+    d.view.code.clear();
+    d.view.number_pc.clear();
     d.confirm = None;
 }
 
@@ -256,7 +256,7 @@ async fn action(State(app): State<App>, Path(what): Path<String>) -> Response {
     match act(&app, &what).await {
         Ok(()) => view(State(app)).await.into_response(),
         Err(e) => {
-            app.lock().view.errore = e.to_string();
+            app.lock().view.error = e.to_string();
             (StatusCode::CONFLICT, view(State(app)).await).into_response()
         }
     }
@@ -265,8 +265,8 @@ async fn view(State(app): State<App>) -> Json<View> {
     let d = app.lock();
     let mut v = d.view.clone();
     let tor = |n: &Option<Node>| n.as_ref().map(|n| n.status().tor).unwrap_or_default();
-    (v.tor_pc, v.tor_portatile) = (tor(&d.pc), tor(&d.laptop));
-    v.collegati = d.pc.as_ref().is_some_and(|n| {
+    (v.tor_pc, v.tor_laptop) = (tor(&d.pc), tor(&d.laptop));
+    v.linked = d.pc.as_ref().is_some_and(|n| {
         n.status()
             .devices
             .iter()
@@ -274,7 +274,7 @@ async fn view(State(app): State<App>) -> Json<View> {
     });
     Json(v)
 }
-/// Un altro sito aperto nel browser non deve poter comandare la dimostrazione.
+/// Another site open in the browser must not be able to drive the demo.
 async fn only_this_page(State(app): State<App>, r: Request, next: Next) -> Response {
     let host = r
         .headers()
@@ -288,7 +288,7 @@ async fn only_this_page(State(app): State<App>, r: Request, next: Next) -> Respo
     next.run(r).await
 }
 
-/// Le «foto» del PC di casa: paesaggi disegnati, uno per numero.
+/// The home PC's "photos": drawn landscapes, one per number.
 async fn photo(Path(n): Path<u32>) -> Response {
     let scenes = [
         ("#ffd9a0", "#ff9e6d", "#fff3c9", "#5d6b9c", "#38436b"),
@@ -320,10 +320,10 @@ async fn photo(Path(n): Path<u32>) -> Response {
         .into_response()
 }
 
-/// Prende la foto dalla porta locale aperta da Straylight sul portatile: la strada
-/// attraverso Tor e' quella vera, la pagina la riceve gia' arrivata.
+/// Fetches the photo from the local port Straylight opened on the laptop: the trip
+/// through Tor is the real one, the page gets it once it has arrived.
 async fn arrived(State(app): State<App>, Path(n): Path<u32>) -> Response {
-    let Some(port) = app.lock().view.porta else {
+    let Some(port) = app.lock().view.port else {
         return StatusCode::NOT_FOUND.into_response();
     };
     match tokio::time::timeout(Duration::from_secs(60), fetch(port, n)).await {
@@ -338,10 +338,10 @@ async fn arrived(State(app): State<App>, Path(n): Path<u32>) -> Response {
         _ => StatusCode::BAD_GATEWAY.into_response(),
     }
 }
-#[allow(clippy::disallowed_methods)] // solo 127.0.0.1
+#[allow(clippy::disallowed_methods)] // 127.0.0.1 only
 async fn fetch(port: u16, n: u32) -> Result<String> {
     let mut c = TcpStream::connect((Ipv4Addr::LOCALHOST, port)).await?;
-    let ask = format!("GET /foto/{n} HTTP/1.1\r\nHost: {PC}\r\nConnection: close\r\n\r\n");
+    let ask = format!("GET /photo/{n} HTTP/1.1\r\nHost: {PC}\r\nConnection: close\r\n\r\n");
     c.write_all(ask.as_bytes()).await?;
     let mut all = String::new();
     c.read_to_string(&mut all).await?;
@@ -349,14 +349,14 @@ async fn fetch(port: u16, n: u32) -> Result<String> {
         Some((head, svg)) if head.starts_with("HTTP/1.1 200") && svg.ends_with("</svg>") => {
             Ok(svg.into())
         }
-        _ => bail!("foto non arrivata"),
+        _ => bail!("photo did not arrive"),
     }
 }
 
-#[allow(clippy::disallowed_methods)] // la pagina della dimostrazione, non la rete privata
+#[allow(clippy::disallowed_methods)] // the demo page, not the private network
 async fn listen(ip: IpAddr, port: u16) -> Result<(TcpListener, u16)> {
     let l = TcpListener::bind((ip, port)).await.with_context(|| {
-        format!("non posso usare {ip}:{port}: prova un'altra porta, per esempio «demo 7788»")
+        format!("cannot use {ip}:{port}: try another port, for example `demo 7788`")
     })?;
     let p = l.local_addr()?.port();
     Ok((l, p))
@@ -370,14 +370,14 @@ async fn main() -> Result<()> {
     let port = std::env::args()
         .nth(1)
         .map_or(Ok(7777), |p| p.parse())
-        .context("la porta deve essere un numero")?;
+        .context("the port must be a number")?;
     let other: Option<IpAddr> = std::env::args()
         .nth(2)
         .map(|a| a.parse())
         .transpose()
-        .context("il secondo valore deve essere un indirizzo IP")?;
+        .context("the second value must be an IP address")?;
     if other.is_some_and(|ip| ip.is_unspecified()) {
-        bail!("scegli un indirizzo preciso: non apro la dimostrazione su tutte le reti");
+        bail!("pick one specific address: the demo will not open on every network");
     }
     let home = IpAddr::from(Ipv4Addr::LOCALHOST);
     let (page, port) = listen(home, port).await?;
@@ -388,7 +388,7 @@ async fn main() -> Result<()> {
         second = Some(listen(ip, port).await?.0);
         hosts.push(SocketAddr::new(ip, port).to_string());
     }
-    let gallery = Router::new().route("/foto/{n}", get(photo));
+    let gallery = Router::new().route("/photo/{n}", get(photo));
     tokio::spawn(async move { axum::serve(photos, gallery).await });
     let dir = tempfile::Builder::new()
         .prefix("straylight-demo-")
@@ -400,16 +400,16 @@ async fn main() -> Result<()> {
         photos_port,
     };
     let router = Router::new()
-        .route("/", get(|| async { Html(include_str!("pagina.html")) }))
-        .route("/stato", get(view))
-        .route("/foto/{n}", get(arrived))
-        .route("/azione/{nome}", post(action))
+        .route("/", get(|| async { Html(include_str!("page.html")) }))
+        .route("/state", get(view))
+        .route("/photo/{n}", get(arrived))
+        .route("/action/{name}", post(action))
         .layer(middleware::from_fn_with_state(app.clone(), only_this_page))
         .with_state(app.clone());
-    println!("Apri http://127.0.0.1:{port} nel browser. Ctrl-C per finire.");
+    println!("Open http://127.0.0.1:{port} in your browser. Ctrl-C to stop.");
     if let Some(l) = second {
         println!(
-            "Aperta anche su http://{}: chi raggiunge questo indirizzo può premere i pulsanti.",
+            "Also open on http://{}: anyone who can reach this address can press the buttons.",
             l.local_addr()?
         );
         let router = router.clone();
@@ -421,6 +421,6 @@ async fn main() -> Result<()> {
         _ = tokio::signal::ctrl_c() => {}
         _ = term.recv() => {}
     }
-    let _ = act(&app, "ricomincia").await;
+    let _ = act(&app, "restart").await;
     Ok(())
 }

@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Straylight, demo</title>
+<style>
+:root{--ground:#dfe9ec;--screen:#fbfdfd;--ink:#1b2f3a;--quiet:#526873;--frame:#1b2f3a;--line:#b4c6cc;--action:#0f6473;--on-action:#fff;--sun:#ffc94d;--no:#a53a2a;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--ground:#13222a;--screen:#1d313b;--ink:#e9f1f3;--quiet:#a3b8c0;--frame:#060e12;--line:#3a525d;--action:#7fd0d6;--on-action:#0b2128;--sun:#ffc94d;--no:#ff9d8c;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--ink);font:17px/1.5 "Avenir Next",Nunito,"Segoe UI",system-ui,sans-serif;min-height:100vh}
+main{max-width:1180px;margin:auto;padding:28px 20px 40px}
+header{display:flex;flex-wrap:wrap;gap:4px 20px;align-items:baseline;justify-content:space-between}
+h1{font-size:1.5rem;margin:0;letter-spacing:-.01em}
+header p{margin:0;color:var(--quiet)}
+#story{font-size:clamp(1.35rem,2.6vw,1.9rem);line-height:1.3;font-weight:600;max-width:46ch;min-height:2.6em;margin:30px 0 26px;text-wrap:balance}
+.table{display:grid;grid-template-columns:minmax(0,1fr) 150px minmax(0,1fr);align-items:stretch}
+.pc{border:10px solid var(--frame);border-radius:18px;background:var(--screen);min-height:440px;padding:20px;display:flex;flex-direction:column;gap:14px}
+.pc h2{margin:0;font-size:1.15rem}
+.state{color:var(--quiet);font-size:.93rem;margin:-10px 0 0}.state::first-letter{text-transform:uppercase}
+.pc p{margin:0}
+button{font:inherit;font-weight:600;border:2px solid var(--action);background:var(--action);color:var(--on-action);border-radius:10px;padding:10px 16px;cursor:pointer;align-self:flex-start;min-height:46px}
+button.soft{background:transparent;color:var(--action)}
+button.danger{background:transparent;color:var(--no);border-color:var(--no)}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,summary:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+.code{font:600 1.02rem/1.6 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere;background:var(--ground);border-radius:8px;padding:10px 12px;user-select:all}
+.number{font-size:2.7rem;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.04em;line-height:1.1}.pc .number{margin:8px 0 18px}
+.bottom{margin-top:auto;display:grid;gap:12px;justify-items:start}
+details{font-size:.93rem;color:var(--quiet)}summary{cursor:pointer}
+.photos{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.photos img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:6px;background:var(--line);display:block}
+.path{align-self:center;display:flex;align-items:center;justify-content:space-between;padding:0 12px;position:relative;height:120px}
+.path i{width:11px;height:11px;border-radius:50%;background:var(--line);transition:background .4s}
+.path i:nth-child(odd){transform:translateY(-15px)}.path i:nth-child(even){transform:translateY(15px)}
+.path span{position:absolute;inset:auto 0 -14px;text-align:center;font-size:.85rem;color:var(--quiet);line-height:1.25}
+.searching i{animation:pulse 1.4s infinite}.open i{background:var(--sun)}
+.path i:nth-child(2){animation-delay:.15s}.path i:nth-child(3){animation-delay:.3s}.path i:nth-child(4){animation-delay:.45s}.path i:nth-child(5){animation-delay:.6s}.path i:nth-child(6){animation-delay:.75s}
+@keyframes pulse{40%{background:var(--sun)}80%{background:var(--line)}}
+#error{color:var(--no);font-weight:600;min-height:1.5em;margin:18px 0 0}
+footer{margin-top:18px;border-top:1px solid var(--line);padding-top:18px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;color:var(--quiet);font-size:.95rem}
+footer p{margin:0;max-width:68ch}
+[hidden]{display:none!important}
+@media (max-width:820px){.table{grid-template-columns:1fr}.pc{min-height:0}.path{height:120px;max-width:260px;width:100%;margin:0 auto 14px}.path span{bottom:0}#story{min-height:0}}
+@media (prefers-reduced-motion:reduce){.searching i{animation:none}}
+</style>
+</head>
+<body>
+<main>
+  <header><h1>Straylight</h1><p>Two pretend devices on one computer, really connected through Tor</p></header>
+  <p id="story" aria-live="polite"></p>
+  <div class="table">
+    <section class="pc" aria-label="Home PC">
+      <h2>Home PC</h2><p class="state" id="state-pc"></p>
+      <button id="create">Create the “home” network</button>
+      <div id="invitation" hidden><p>Invite code, it works only once:</p><p class="code" id="code"></p></div>
+      <div id="asks" hidden><p>“laptop” wants to join. Does its screen show this number?</p><p class="number" id="number-pc"></p>
+        <div class="row"><button id="confirm">Yes, it matches</button><button id="refuse" class="danger">No, refuse</button></div></div>
+      <button id="invite" hidden>Invite the laptop</button>
+      <button id="photos" hidden></button>
+      <div class="bottom"><button id="remove" class="danger" hidden>Remove the laptop</button>
+        <details id="recovery" hidden><summary>Recovery key</summary><p>Write it on paper. You need it if this PC breaks.</p><p class="code" id="recovery-key"></p></details></div>
+    </section>
+    <div class="path" id="path"><i></i><i></i><i></i><i></i><i></i><i></i><span id="label"></span></div>
+    <section class="pc" aria-label="Laptop">
+      <h2>Laptop</h2><p class="state" id="state-laptop"></p>
+      <button id="join" hidden>Join with the code</button>
+      <div id="waiting" hidden><p>Check number:</p><p class="number" id="number-laptop"></p><p>Waiting for the home PC to confirm.</p></div>
+      <button id="look" hidden>See the photos from home</button>
+      <p id="result" aria-live="polite" hidden></p>
+      <div class="photos" id="gallery" hidden></div>
+    </section>
+  </div>
+  <p id="error" role="alert"></p>
+  <footer><p>The photos are drawings. Straylight does not tell your other devices your Internet address, but it does not make you invisible: whoever runs your connection can see that you use Tor.</p><button id="restart" class="soft">Start over</button></footer>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let s = {}, attempt = "", busy = false, turn = 0;
+const show = (id, yes) => { $(id).hidden = !yes; };
+const write = (id, t) => { if ($(id).textContent !== t) $(id).textContent = t; };
+
+function story() {
+  if (s.pc === "off") return "The home PC has some photos. We want to see them from the laptop, without putting them on the Internet.";
+  if (s.pc === "starting" || !s.tor_pc.startsWith("connected")) return "The home PC is connecting to Tor. It usually takes a few seconds.";
+  if (s.number_pc && s.number_laptop) return "Compare the two numbers. If they match, nobody is in the middle.";
+  if (s.laptop === "joining") return "The laptop is looking for the home PC through Tor.";
+  if (s.laptop === "confirm" || s.laptop === "starting") return "The laptop has been accepted and is starting up.";
+  if (s.code) return "Give the code only to whoever you want in. Now use it on the laptop.";
+  if (s.laptop === "removed") return attempt === "no" ? "The laptop can no longer get in, even though it still has its old keys." : "The laptop has been removed, and the home PC has moved to a new address. Try opening the photos again.";
+  if (s.laptop === "out") return "The network is ready, but only the home PC is in it. Invite the laptop.";
+  if (!s.photos) return attempt === "no" ? "The photos are no longer shared: the laptop cannot see them." : "Both devices are in the same private network. Now share the photos.";
+  if (attempt === "yes") return "These photos came from the home PC through Tor, encrypted from one device to the other.";
+  return "The photos are open to the laptop and nobody else. Have a look.";
+}
+function draw() {
+  const ready = s.pc === "on" && s.tor_pc.startsWith("connected"), inside = s.laptop === "in";
+  write("story", story());
+  write("state-pc", s.pc === "off" ? "Off" : s.tor_pc || "Starting");
+  write("state-laptop", {out: "Not in the network", joining: "Joining", confirm: "Waiting", starting: "Accepted, starting", removed: "Removed from the network"}[s.laptop] || s.tor_laptop);
+  show("create", s.pc === "off");
+  show("invite", ready && !s.code && ["out", "removed"].includes(s.laptop));
+  show("invitation", s.code && !s.number_pc); write("code", s.code);
+  show("asks", s.number_pc); write("number-pc", s.number_pc);
+  show("photos", ready && inside); write("photos", s.photos ? "Stop sharing the photos" : "Share the photos"); $("photos").className = s.photos ? "soft" : "";
+  show("remove", inside);
+  show("recovery", s.recovery_key); write("recovery-key", s.recovery_key);
+  show("join", s.code && !s.number_pc && ["out", "removed"].includes(s.laptop));
+  show("waiting", s.number_laptop); write("number-laptop", s.number_laptop);
+  show("look", (inside && (s.photos || s.port)) || (s.laptop === "removed" && s.port && !s.code)); write("look", s.port ? "Open the photos again" : "See the photos from home");
+  $("look").disabled = attempt === "trying";
+  show("result", attempt && ["in", "removed"].includes(s.laptop)); show("gallery", attempt === "yes" && ["in", "removed"].includes(s.laptop));
+  const searching = ["joining", "starting"].includes(s.laptop) || attempt === "trying";
+  const joined = s.linked || (s.number_pc && s.number_laptop);
+  $("path").className = "path " + (searching ? "searching" : joined ? "open" : "");
+  write("label", searching ? "Finding a path through Tor" : joined ? "Connected through volunteers' computers" : "No connection");
+  write("error", s.error ? s.error[0].toUpperCase() + s.error.slice(1) + "." : "");
+}
+async function load() {
+  try { const r = await fetch("/state"); if (!busy) { s = await r.json(); draw(); } }
+  catch { write("error", "The demo has stopped: start it again from the terminal."); }
+}
+async function act(name) {
+  busy = true;
+  try { const r = await fetch("/action/" + name, {method: "POST", headers: {"x-straylight-demo": "1"}}); s = await r.json(); return r.ok; }
+  catch { return false; }
+  finally { busy = false; draw(); }
+}
+for (const n of ["create", "invite", "join", "confirm", "refuse", "photos"]) $(n).onclick = async () => {
+  if (n === "join" || n === "photos") attempt = "";
+  $(n).disabled = true; await act(n); $(n).disabled = false;
+};
+$("remove").onclick = async () => { attempt = ""; turn++; await act("remove"); };
+$("restart").onclick = async () => { attempt = ""; turn++; await act("restart"); };
+$("look").onclick = async () => {
+  const mine = ++turn, began = performance.now();
+  attempt = "trying"; write("result", "Asking the home PC for the photos…"); draw();
+  let ok = s.laptop === "removed" || await act("look");
+  // The page gets the images from the port Straylight opened on the laptop. Right after an invite this can take a minute.
+  const limit = began + (s.laptop === "in" && s.photos ? 120000 : 20000);
+  const fetchPhoto = n => new Promise(done => {
+    const i = new Image(); i.alt = "Landscape " + (n + 1);
+    const t = setTimeout(() => { i.src = ""; done(null); }, Math.max(0, limit - performance.now()));
+    i.onload = () => { clearTimeout(t); done(i); }; i.onerror = () => { clearTimeout(t); done(null); };
+    i.src = `/photo/${n}?${Date.now()}`;
+  });
+  let got = [];
+  while (ok && mine === turn) {
+    got = await Promise.all([0, 1, 2, 3, 4, 5].map(fetchPhoto));
+    if (got.every(Boolean) || performance.now() > limit) break;
+    await new Promise(r => setTimeout(r, 1500));
+  }
+  if (mine !== turn) return;
+  ok = got.length === 6 && got.every(Boolean);
+  if (ok) $("gallery").replaceChildren(...got);
+  attempt = ok ? "yes" : "no";
+  write("result", ok ? `6 photos arrived in ${((performance.now() - began) / 1000).toLocaleString("en", {maximumFractionDigits: 1})} seconds.` : "The photos do not open: the home PC does not answer the laptop.");
+  draw();
+};
+load(); setInterval(load, 700);
+</script>
+</body>
+</html>

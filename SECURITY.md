@@ -1,18 +1,18 @@
-# Sicurezza
+# Security
 
-Straylight è una versione di prova. **Nessun esperto esterno l'ha ancora controllata**: non usarla per cose delicate, né se essere scoperti ti metterebbe in pericolo.
+Straylight is a test version. **No outside expert has reviewed it yet**: do not use it for anything sensitive, nor if being discovered would put you in danger.
 
-## Hai trovato una falla?
-Non aprire una segnalazione pubblica. Usa **Security → Report a vulnerability** in questa pagina GitHub: la legge solo chi mantiene il progetto.
+## Found a flaw?
+Do not open a public issue. Use **Security → Report a vulnerability** on this GitHub page: only the maintainers can read it.
 
-Se il pulsante non c'è, apri una segnalazione pubblica che chieda solo un contatto, senza dettagli.
+If the button is missing, open a public issue that only asks for a contact, without details.
 
-Non allegare mai chiavi, codici di invito, chiavi di recupero o indirizzi .onion.
+Never attach keys, invite codes, recovery keys or .onion addresses.
 
-## Da dove cominciare a guardare
-- Invito e numero di controllo: `crates/straylight/src/invite.rs`
-- Elenco firmato e indirizzi: `roster.rs`, `address.rs`
-- Canale cifrato: `channel.rs`
-- Password del proprietario: `keys.rs`
+## Where to start looking
+- Invite and check number: `crates/straylight/src/invite.rs`
+- Signed list and addresses: `roster.rs`, `address.rs`
+- Encrypted channel: `channel.rs`
+- Owner password: `keys.rs`
 
-Scelte e limiti noti sono in [PROGETTO.md](PROGETTO.md).
+Choices and known limits are in [DESIGN.md](DESIGN.md).

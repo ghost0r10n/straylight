@@ -1,24 +1,24 @@
-/// Errori, con messaggi pensati per essere mostrati alle persone.
+/// Errors, with messages meant to be shown to people.
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum Error {
     #[error("{0}")]
     User(String),
-    #[error("serve la password del proprietario")]
+    #[error("the owner password is needed")]
     PasswordNeeded,
     #[error("Tor: {0}")]
     Tor(String),
-    #[error("verifica di sicurezza non superata: {0}")]
+    #[error("security check failed: {0}")]
     Security(&'static str),
-    #[error("tempo scaduto: {0}")]
+    #[error("timed out: {0}")]
     Timeout(&'static str),
-    #[error("collegamento chiuso")]
+    #[error("connection closed")]
     Closed,
     #[error(transparent)]
     Io(#[from] std::io::Error),
-    #[error("dati non validi: {0}")]
+    #[error("invalid data: {0}")]
     Data(#[from] serde_json::Error),
-    #[error("canale cifrato: {0}")]
+    #[error("encrypted channel: {0}")]
     Noise(#[from] snow::Error),
 }
 pub type Result<T, E = Error> = std::result::Result<T, E>;

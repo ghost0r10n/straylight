@@ -1,4 +1,4 @@
-//! Canale cifrato tra due dispositivi: Noise, con la libreria `snow`.
+//! Encrypted channel between two devices: Noise, through the `snow` library.
 use crate::error::{Error, Result};
 use crate::keys::{DeviceId, Key, Seed};
 use serde::{Serialize, de::DeserializeOwned};
@@ -11,10 +11,10 @@ pub(crate) trait Io: AsyncRead + AsyncWrite + Unpin + Send {}
 impl<T: AsyncRead + AsyncWrite + Unpin + Send> Io for T {}
 pub(crate) type BoxIo = Box<dyn Io>;
 
-/// IK: chi chiama conosce gia' la chiave dell'altro; chi risponde riconosce il
-/// chiamante dal primo messaggio e, se non e' registrato, non risponde nulla.
+/// IK: the caller already knows the other side's key; the answerer recognises the
+/// caller from the first message and says nothing at all to unregistered devices.
 const LINK: &str = "Noise_IK_25519_ChaChaPoly_BLAKE2s";
-/// XXpsk3: i due non si conoscono ancora, ma condividono il segreto dell'invito.
+/// XXpsk3: the two do not know each other yet, but share the invite secret.
 const INVITE: &str = "Noise_XXpsk3_25519_ChaChaPoly_BLAKE2s";
 const HANDSHAKE_TIME: Duration = Duration::from_secs(30);
 const CHUNK: usize = 16 * 1024;
@@ -58,7 +58,7 @@ fn builder<'a>(pattern: &str, prologue: &'a [u8], me: &'a Seed) -> Result<snow::
 async fn limited<T>(f: impl Future<Output = Result<T>>) -> Result<T> {
     timeout(HANDSHAKE_TIME, f)
         .await
-        .map_err(|_| Error::Timeout("l'altro dispositivo non risponde"))?
+        .map_err(|_| Error::Timeout("the other device does not answer"))?
 }
 
 pub(crate) async fn dial(
@@ -77,7 +77,7 @@ pub(crate) async fn dial(
     })
     .await
 }
-/// Risponde solo se `allowed` dice di si': un estraneo non riceve nemmeno un byte.
+/// Answers only if `allowed` says so: a stranger does not get a single byte back.
 pub(crate) async fn answer(
     mut io: BoxIo,
     network: &str,
@@ -89,7 +89,7 @@ pub(crate) async fn answer(
         hear(&mut h, &mut io).await?;
         let id = remote(&h)?;
         if !allowed(&id) {
-            return Err(Error::Security("dispositivo non registrato"));
+            return Err(Error::Security("device not registered"));
         }
         say(&mut h, &mut io).await?;
         Ok((pump(io, h.into_stateless_transport_mode()?), id))
@@ -99,7 +99,7 @@ pub(crate) async fn answer(
 pub(crate) struct InviteChannel {
     pub io: DuplexStream,
     pub peer: Key,
-    /// impronta unica di questo canale: diversa se qualcuno si mette in mezzo
+    /// unique fingerprint of this channel: different if someone is in the middle
     pub hash: Vec<u8>,
 }
 pub(crate) async fn invite(
@@ -109,7 +109,7 @@ pub(crate) async fn invite(
     guest: bool,
 ) -> Result<InviteChannel> {
     limited(async {
-        let b = builder(INVITE, b"straylight/1/invito", me)?.psk(3, psk)?;
+        let b = builder(INVITE, b"straylight/1/invite", me)?.psk(3, psk)?;
         let mut h = if guest {
             b.build_initiator()?
         } else {
@@ -135,10 +135,10 @@ pub(crate) async fn invite(
 }
 fn remote(h: &HandshakeState) -> Result<Key> {
     let k = h.get_remote_static().and_then(|k| k.try_into().ok());
-    k.map(Key).ok_or(Error::Security("chiave mancante"))
+    k.map(Key).ok_or(Error::Security("missing key"))
 }
 
-/// Cifra e decifra in sottofondo. Finisce quando si chiude uno dei due lati.
+/// Encrypts and decrypts in the background. Ends when either side closes.
 fn pump(io: BoxIo, noise: StatelessTransportState) -> DuplexStream {
     let (app, inner) = tokio::io::duplex(4 * CHUNK);
     tokio::spawn(async move {
@@ -167,7 +167,7 @@ fn pump(io: BoxIo, noise: StatelessTransportState) -> DuplexStream {
             Ok::<_, Error>(())
         };
         let r = tokio::select! { r = out => r, r = inp => r };
-        tracing::debug!(?r, "canale chiuso");
+        tracing::debug!(?r, "channel closed");
     });
     app
 }
@@ -182,7 +182,7 @@ pub(crate) async fn send<W: AsyncWrite + Unpin, T: Serialize>(w: &mut W, m: &T) 
 pub(crate) async fn receive<R: AsyncRead + Unpin, T: DeserializeOwned>(r: &mut R) -> Result<T> {
     let n = r.read_u32().await? as usize;
     if n > MAX_MESSAGE {
-        return Err(Error::Security("messaggio troppo grande"));
+        return Err(Error::Security("message too large"));
     }
     let mut v = vec![0; n];
     r.read_exact(&mut v).await?;
@@ -203,8 +203,8 @@ mod tests {
         let (x, y) = wire();
         let (pa, pb) = (a.x25519_public(), b.x25519_public());
         let (c, s) = tokio::join!(
-            dial(x, "rete", &a, &pb),
-            answer(y, "rete", &b, |k| *k == pa)
+            dial(x, "home", &a, &pb),
+            answer(y, "home", &b, |k| *k == pa)
         );
         let (mut c, (mut s, who)) = (c.unwrap(), s.unwrap());
         assert_eq!(who, pa);
@@ -223,16 +223,16 @@ mod tests {
     async fn strangers_get_no_answer() {
         let (a, b) = (Seed::generate(), Seed::generate());
         let pb = b.x25519_public();
-        // non registrato; rete sbagliata; chiave del servizio sbagliata
+        // not registered; wrong network; wrong service key
         for (net, key, allow) in [
-            ("rete", pb, false),
-            ("altra", pb, true),
-            ("rete", a.x25519_public(), true),
+            ("home", pb, false),
+            ("other", pb, true),
+            ("home", a.x25519_public(), true),
         ] {
             let (mut x, y) = wire();
             let s = tokio::spawn({
                 let b = b.clone();
-                async move { answer(y, "rete", &b, |_| allow).await.map(|_| ()) }
+                async move { answer(y, "home", &b, |_| allow).await.map(|_| ()) }
             });
             let mut h = builder(LINK, net.as_bytes(), &a)
                 .unwrap()
@@ -244,7 +244,7 @@ mod tests {
             assert!(s.await.unwrap().is_err());
             let mut got = vec![];
             x.read_to_end(&mut got).await.unwrap();
-            assert!(got.is_empty(), "risposta a un estraneo");
+            assert!(got.is_empty(), "answered a stranger");
         }
     }
     #[tokio::test]

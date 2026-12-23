@@ -1,4 +1,4 @@
-//! La strada tra due dispositivi. Oggi solo Tor; nei test, una rete finta in memoria.
+//! The path between two devices. Only Tor today; in tests, a fake in-memory network.
 use crate::channel::BoxIo;
 use crate::error::Result;
 use crate::keys::{Key, Seed};
@@ -8,19 +8,19 @@ use tokio_util::sync::DropGuard;
 
 pub(crate) type Fut<'a, T> = Pin<Box<dyn Future<Output = Result<T>> + Send + 'a>>;
 
-/// Un indirizzo in ascolto. Si spegne quando `stop` viene lasciato.
+/// A listening address. It goes down when `stop` is dropped.
 pub(crate) struct Listener {
     pub incoming: mpsc::Receiver<BoxIo>,
-    /// chi puo' scoprire questo indirizzo; si aggiorna mentre e' acceso
+    /// who can discover this address; can be updated while it is up
     pub allowed: watch::Sender<Vec<Key>>,
     pub stop: DropGuard,
 }
 pub(crate) trait Transport: Send + Sync {
     fn connect<'a>(&'a self, onion: &'a str, discovery: &'a Seed) -> Fut<'a, BoxIo>;
     fn listen(&self, label: &str, onion: &Seed, allowed: Vec<Key>) -> Result<Listener>;
-    /// Dimentica la chiave usata per un indirizzo temporaneo.
+    /// Forgets the key used for a temporary address.
     fn forget(&self, _onion: &str) {}
-    /// (pronto, descrizione per le persone)
+    /// (ready, description for people)
     fn status(&self) -> (bool, String);
 }
 
@@ -37,10 +37,10 @@ pub(crate) mod fake {
         watch::Receiver<Vec<Key>>,
         CancellationToken,
     );
-    /// Internet finta condivisa dai dispositivi di un test.
+    /// A fake Internet shared by the devices of a test.
     #[derive(Clone, Default)]
     pub struct Hub(Arc<Mutex<HashMap<String, Entry>>>);
-    /// Un dispositivo sulla rete finta; `online` simula la connessione.
+    /// A device on the fake network; `online` simulates its connection.
     pub struct FakeNet {
         pub hub: Hub,
         pub online: watch::Sender<bool>,
@@ -56,7 +56,7 @@ pub(crate) mod fake {
     impl Transport for FakeNet {
         fn connect<'a>(&'a self, onion: &'a str, discovery: &'a Seed) -> Fut<'a, BoxIo> {
             Box::pin(async move {
-                let off = || Error::Tor("irraggiungibile".into());
+                let off = || Error::Tor("unreachable".into());
                 if !*self.online.borrow() {
                     return Err(off());
                 }
@@ -91,7 +91,7 @@ pub(crate) mod fake {
             })
         }
         fn status(&self) -> (bool, String) {
-            (*self.online.borrow(), "finta".into())
+            (*self.online.borrow(), "fake".into())
         }
     }
 }

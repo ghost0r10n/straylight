@@ -1,4 +1,4 @@
-//! Dialogo tra i comandi e `stray avvia`: una riga JSON per messaggio.
+//! How commands talk to `stray start`: one JSON line per message.
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
 use std::os::unix::fs::PermissionsExt;
@@ -10,11 +10,11 @@ use tokio::net::{UnixListener, UnixStream};
 #[derive(Serialize, Deserialize)]
 pub enum Command {
     Status,
-    /// con la password del proprietario, se serve
+    /// with the owner password, if needed
     Invite(Option<String>),
     Confirm(bool),
     Remove(String, Option<String>),
-    /// senza nomi: a tutti i dispositivi
+    /// no names: open to every device
     Expose(u16, Vec<String>),
     Unexpose(u16),
     Connect(String, u16, Option<u16>),
@@ -39,10 +39,10 @@ impl Client {
     pub async fn open(dir: &Path) -> Result<Self> {
         match UnixStream::connect(socket(dir)).await {
             Ok(s) => Ok(Self(BufReader::new(s))),
-            Err(_) if dir.join("impostazioni.json").exists() => {
-                bail!("Straylight non è in funzione: lancia «stray avvia» in un altro terminale")
+            Err(_) if dir.join("settings.json").exists() => {
+                bail!("Straylight is not running: run `stray start` in another terminal")
             }
-            Err(_) => bail!("qui non c'è ancora una rete: usa «stray crea» oppure «stray entra»"),
+            Err(_) => bail!("there is no network here yet: use `stray create` or `stray join`"),
         }
     }
     pub async fn ask(&mut self, c: &Command) -> Result<Answer> {
@@ -50,10 +50,7 @@ impl Client {
         self.next().await
     }
     pub async fn next(&mut self) -> Result<Answer> {
-        match read(&mut self.0)
-            .await?
-            .context("Straylight si è fermato")?
-        {
+        match read(&mut self.0).await?.context("Straylight has stopped")? {
             Answer::Error(e) => bail!(e),
             a => Ok(a),
         }
@@ -79,11 +76,11 @@ async fn read<T: serde::de::DeserializeOwned>(s: &mut BufReader<UnixStream>) -> 
     }
 }
 
-/// La cartella e' gia' bloccata dal nodo: un socket rimasto li' e' vecchio.
+/// The node already holds the folder lock: a socket left here is stale.
 pub async fn serve(dir: &Path, node: Node) -> Result<()> {
     let path = socket(dir);
     let _ = std::fs::remove_file(&path);
-    let listener = UnixListener::bind(&path).context("canale dei comandi")?;
+    let listener = UnixListener::bind(&path).context("command channel")?;
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))?;
     loop {
         let (s, _) = listener.accept().await?;
@@ -115,11 +112,11 @@ async fn handle(node: &Node, c: Command) -> Result<Answer> {
         Command::Expose(p, only) => node.expose_to(p, &only)?,
         Command::Unexpose(p) => node.unexpose(p)?,
         Command::Disconnect(d, p) => node.disconnect(&d, p)?,
-        Command::Invite(_) | Command::Confirm(_) => bail!("nessun invito in corso"),
+        Command::Invite(_) | Command::Confirm(_) => bail!("no invite in progress"),
     }
     Ok(Answer::Done)
 }
-/// L'invito vive quanto il comando `stray invita`: se si interrompe, decade.
+/// The invite lives as long as the `stray invite` command: interrupt it and it is void.
 async fn invite(
     node: &Node,
     s: &mut BufReader<UnixStream>,
@@ -129,7 +126,7 @@ async fn invite(
     write(s, &Answer::Invite(inv.code())).await?;
     let c = tokio::select! {
         c = inv.wait() => c?,
-        _ = s.fill_buf() => bail!("invito annullato"),
+        _ = s.fill_buf() => bail!("invite cancelled"),
     };
     write(
         s,

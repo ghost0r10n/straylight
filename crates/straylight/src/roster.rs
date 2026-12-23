@@ -1,7 +1,7 @@
-//! L'elenco dei dispositivi, firmato dal proprietario.
+//! The device list, signed by the owner.
 //!
-//! Un elenco piu' vecchio non sostituisce mai uno piu' nuovo. La chiave di
-//! recupero serve solo a nominare un nuovo proprietario, in un'epoca successiva.
+//! An older list never replaces a newer one. The recovery key is only good for
+//! naming a new owner, in a later epoch.
 use crate::error::{Error, Result, user};
 use crate::keys::{DeviceId, Key, Seed, Signed};
 use data_encoding::BASE32_NOPAD;
@@ -10,7 +10,7 @@ use sha2::{Digest, Sha256};
 use std::collections::HashSet;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-/// Limite consigliato da Arti per i client autorizzati, meno un margine.
+/// Limit suggested by Arti for authorised clients, minus some margin.
 pub(crate) const MAX_DEVICES: usize = 100;
 
 pub(crate) fn now() -> u64 {
@@ -25,12 +25,12 @@ pub(crate) struct Device {
     pub name: String,
     pub id: DeviceId,
     pub discovery: Key,
-    /// con questa chiave il dispositivo firma il proprio indirizzo
+    /// the device signs its own address with this key
     pub sign: Key,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) enum Mode {
-    #[serde(rename = "solo-tor")]
+    #[serde(rename = "tor-only")]
     TorOnly,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -54,13 +54,13 @@ struct Body {
     version: u64,
     issued: u64,
     owner_device: DeviceId,
-    /// quando e' stato tolto qualcuno l'ultima volta (epoca, versione)
+    /// when somebody was last removed (epoch, version)
     #[serde(default)]
     cut: (u64, u64),
     devices: Vec<Device>,
 }
 
-/// Cio' che viaggia tra i dispositivi e resta su disco.
+/// What travels between devices and stays on disk.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct SignedRoster {
     genesis: String,
@@ -69,7 +69,7 @@ pub(crate) struct SignedRoster {
     list: Signed,
 }
 
-/// Un elenco gia' verificato.
+/// A list that has already been verified.
 #[derive(Clone, Debug)]
 pub(crate) struct Roster {
     pub signed: SignedRoster,
@@ -80,7 +80,7 @@ pub(crate) struct Roster {
     pub version: u64,
     pub issued: u64,
     pub owner_device: DeviceId,
-    /// chi ha un indirizzo piu' vecchio di questa versione deve cambiarlo
+    /// whoever has an address older than this version must change it
     pub cut: (u64, u64),
     pub devices: Vec<Device>,
     owner: Key,
@@ -98,46 +98,46 @@ pub(crate) fn check_name(name: &str) -> Result<()> {
         Ok(())
     } else {
         user(format!(
-            "il nome «{}» non va bene: usa lettere minuscole senza accenti, numeri e trattini (massimo 32)",
+            "“{}” cannot be used as a name: use plain lowercase letters, digits and dashes (32 at most)",
             name.escape_debug()
         ))
     }
 }
 
 impl SignedRoster {
-    /// Controlla tutto, partendo dalla nascita della rete.
-    /// `network`: la rete attesa; `None` solo quando ci si sta entrando.
+    /// Checks everything, starting from the birth of the network.
+    /// `network`: the expected network; `None` only while joining.
     pub fn verify(self, network: Option<&str>) -> Result<Roster> {
         let id = BASE32_NOPAD.encode(&Sha256::digest(
-            [b"straylight/1/rete\0", self.genesis.as_bytes()].concat(),
+            [b"straylight/1/network\0", self.genesis.as_bytes()].concat(),
         ));
         if network.is_some_and(|n| n != id) {
-            return Err(Error::Security("elenco di un'altra rete"));
+            return Err(Error::Security("list from another network"));
         }
         let g: Genesis = serde_json::from_str(&self.genesis)?;
         let (owner, epoch) = match &self.handover {
             None => (g.owner, 0),
             Some(h) => {
-                let h: Handover = serde_json::from_str(h.verify(&g.recovery, "proprietario")?)?;
+                let h: Handover = serde_json::from_str(h.verify(&g.recovery, "owner")?)?;
                 if h.network != id || h.epoch == 0 {
-                    return Err(Error::Security("nomina non valida"));
+                    return Err(Error::Security("invalid handover"));
                 }
                 (h.owner, h.epoch)
             }
         };
-        let b: Body = serde_json::from_str(self.list.verify(&owner, "elenco")?)?;
+        let b: Body = serde_json::from_str(self.list.verify(&owner, "list")?)?;
         if b.network != id || b.epoch != epoch {
-            return Err(Error::Security("elenco non coerente"));
+            return Err(Error::Security("inconsistent list"));
         }
         let (mut names, mut ids, mut signs) = (HashSet::new(), HashSet::new(), HashSet::new());
         for d in &b.devices {
             check_name(&d.name)?;
             if !names.insert(&d.name) || !ids.insert(d.id) || !signs.insert(d.sign) {
-                return Err(Error::Security("dispositivi non validi nell'elenco"));
+                return Err(Error::Security("invalid devices in the list"));
             }
         }
         if b.devices.len() > MAX_DEVICES || !ids.contains(&b.owner_device) {
-            return Err(Error::Security("dispositivi non validi nell'elenco"));
+            return Err(Error::Security("invalid devices in the list"));
         }
         Ok(Roster {
             network: id,
@@ -167,7 +167,7 @@ impl Roster {
             created: now(),
         })?;
         let network = BASE32_NOPAD.encode(&Sha256::digest(
-            [b"straylight/1/rete\0", genesis.as_bytes()].concat(),
+            [b"straylight/1/network\0", genesis.as_bytes()].concat(),
         ));
         let body = Body {
             network,
@@ -178,7 +178,7 @@ impl Roster {
             cut: (0, 0),
             devices: vec![first],
         };
-        let list = Signed::new(owner, "elenco", serde_json::to_string(&body)?);
+        let list = Signed::new(owner, "list", serde_json::to_string(&body)?);
         SignedRoster {
             genesis,
             handover: None,
@@ -186,10 +186,10 @@ impl Roster {
         }
         .verify(None)
     }
-    /// Nuova versione con questi dispositivi, firmata dal proprietario.
+    /// A new version with these devices, signed by the owner.
     pub fn next(&self, devices: Vec<Device>, owner: &Seed) -> Result<Self> {
         if owner.sign_public() != self.owner {
-            return user("questo dispositivo non è il proprietario della rete");
+            return user("this device is not the owner of the network");
         }
         let version = self.version + 1;
         let removed = self
@@ -209,17 +209,17 @@ impl Roster {
             },
             devices,
         };
-        let list = Signed::new(owner, "elenco", serde_json::to_string(&body)?);
+        let list = Signed::new(owner, "list", serde_json::to_string(&body)?);
         SignedRoster {
             list,
             ..self.signed.clone()
         }
         .verify(Some(&self.network))
     }
-    /// Usa la chiave di recupero per nominare un nuovo proprietario.
+    /// Uses the recovery key to name a new owner.
     pub fn recover(&self, recovery: &Seed, new_owner: &Seed, device: DeviceId) -> Result<Self> {
         if recovery.sign_public() != self.recovery {
-            return user("questa chiave di recupero non è di questa rete");
+            return user("this recovery key belongs to another network");
         }
         let epoch = self.epoch + 1;
         let h = Handover {
@@ -238,12 +238,8 @@ impl Roster {
         };
         SignedRoster {
             genesis: self.signed.genesis.clone(),
-            handover: Some(Signed::new(
-                recovery,
-                "proprietario",
-                serde_json::to_string(&h)?,
-            )),
-            list: Signed::new(new_owner, "elenco", serde_json::to_string(&body)?),
+            handover: Some(Signed::new(recovery, "owner", serde_json::to_string(&h)?)),
+            list: Signed::new(new_owner, "list", serde_json::to_string(&body)?),
         }
         .verify(Some(&self.network))
     }
@@ -257,7 +253,7 @@ impl Roster {
         match self.devices.iter().find(|d| d.name == name) {
             Some(d) => Ok(d),
             None => user(format!(
-                "nella rete non c'è nessun dispositivo «{}»",
+                "there is no device called “{}” in the network",
                 name.escape_debug()
             )),
         }
@@ -280,7 +276,7 @@ pub(crate) mod tests {
     fn network() -> (Roster, Seed, Seed) {
         let (o, r) = (Seed::generate(), Seed::generate());
         (
-            Roster::create("casa", device("pc", &DeviceKeys::generate()), &o, &r).unwrap(),
+            Roster::create("home", device("pc", &DeviceKeys::generate()), &o, &r).unwrap(),
             o,
             r,
         )
@@ -289,7 +285,7 @@ pub(crate) mod tests {
     #[test]
     fn only_the_owner_can_change_the_list() {
         let (r, owner, _) = network();
-        let b = device("portatile", &DeviceKeys::generate());
+        let b = device("laptop", &DeviceKeys::generate());
         let two = r
             .next(vec![r.devices[0].clone(), b.clone()], &owner)
             .unwrap();
@@ -299,7 +295,7 @@ pub(crate) mod tests {
     #[test]
     fn only_a_removal_asks_for_new_addresses() {
         let (r, owner, rec) = network();
-        let b = device("portatile", &DeviceKeys::generate());
+        let b = device("laptop", &DeviceKeys::generate());
         let pc = r.devices[0].clone();
         let two = r.next(vec![pc.clone(), b], &owner).unwrap();
         assert_eq!(two.cut, (0, 0));
@@ -316,7 +312,7 @@ pub(crate) mod tests {
         for (from, to) in [
             ("version\\\":1", "version\\\":9"),
             ("name\\\":\\\"pc", "name\\\":\\\"xx"),
-            ("solo-tor", "ibrido"),
+            ("tor-only", "hybrid"),
         ] {
             assert!(json.contains(from), "{from}");
             let bad: SignedRoster = serde_json::from_str(&json.replace(from, to)).unwrap();
@@ -334,9 +330,9 @@ pub(crate) mod tests {
         assert!(r2.stamp() > r.next(r.devices.clone(), &old).unwrap().stamp());
         assert!(r2.next(r.devices.clone(), &old).is_err());
         assert!(r2.next(r.devices.clone(), &new).is_ok());
-        // un ex proprietario non puo' fingere la nomina
+        // a former owner cannot fake the handover
         let mut forged = r2.signed.clone();
-        forged.list = Signed::new(&old, "elenco", forged.list.body.clone());
+        forged.list = Signed::new(&old, "list", forged.list.body.clone());
         assert!(forged.verify(Some(&r.network)).is_err());
     }
     #[test]

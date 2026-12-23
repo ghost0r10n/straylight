@@ -1,9 +1,9 @@
-//! Inviti: un segreto da 16 byte da cui si ricava tutto il necessario.
+//! Invites: a 16-byte secret from which everything needed is derived.
 //!
-//! Il numero di controllo mostrato sui due schermi usa lo schema noto
-//! "impegno, poi rivelazione" (come ZRTP e l'abbinamento Bluetooth): chi si
-//! mettesse in mezzo avrebbe una possibilita' su un milione, senza poter provare
-//! molte combinazioni.
+//! The check number shown on both screens uses the well-known "commit, then
+//! reveal" scheme (as in ZRTP and Bluetooth pairing): someone in the middle would
+//! have a one in a million chance, without being able to try many
+//! combinations.
 use crate::address::News;
 use crate::channel::{self, InviteChannel};
 use crate::error::{Error, Result};
@@ -31,23 +31,23 @@ impl Secret {
     }
     fn derive(&self, label: &str) -> Seed {
         let mut out = Zeroizing::new([0u8; 32]);
-        Hkdf::<Sha256>::new(Some(b"straylight/1/invito"), &*self.0)
+        Hkdf::<Sha256>::new(Some(b"straylight/1/invite"), &*self.0)
             .expand(label.as_bytes(), out.as_mut())
-            .expect("32 byte sono sempre validi");
+            .expect("32 bytes are always valid");
         Seed::from_bytes(*out)
     }
     pub fn onion(&self) -> Seed {
         self.derive("onion")
     }
     pub fn discovery(&self) -> Seed {
-        self.derive("scoperta")
+        self.derive("discovery")
     }
     pub fn psk(&self) -> Seed {
         self.derive("psk")
     }
 }
 
-/// Cio' che il nuovo dispositivo dice di se'.
+/// What the new device says about itself.
 #[derive(Clone, Serialize, Deserialize)]
 pub(crate) struct Hello {
     pub name: String,
@@ -70,19 +70,19 @@ pub(crate) enum Verdict {
 pub(crate) struct Joined;
 
 fn commitment(nonce: &Key) -> Key {
-    Key(Sha256::digest([b"straylight/1/impegno\0", &nonce.0[..]].concat()).into())
+    Key(Sha256::digest([b"straylight/1/commitment\0", &nonce.0[..]].concat()).into())
 }
 fn check_number(c: &InviteChannel, guest: &Key, owner: &Key) -> String {
-    let h = Sha256::digest([b"straylight/1/numero\0", &c.hash[..], &guest.0, &owner.0].concat());
-    let n = u64::from_be_bytes(h[..8].try_into().expect("8 byte")) % 1_000_000;
+    let h = Sha256::digest([b"straylight/1/number\0", &c.hash[..], &guest.0, &owner.0].concat());
+    let n = u64::from_be_bytes(h[..8].try_into().expect("8 bytes")) % 1_000_000;
     format!("{:03} {:03}", n / 1000, n % 1000)
 }
 async fn step(c: &mut InviteChannel) -> Result<Step> {
     timeout(STEP, channel::receive(&mut c.io))
         .await
-        .map_err(|_| Error::Timeout("invito interrotto"))?
+        .map_err(|_| Error::Timeout("invite interrupted"))?
 }
-const BAD: Error = Error::Security("invito non valido");
+const BAD: Error = Error::Security("invalid invite");
 
 pub(crate) async fn guest(c: &mut InviteChannel, me: Hello) -> Result<String> {
     let mine = Key(*random());
@@ -126,7 +126,7 @@ mod tests {
             name: "b".into(),
             discovery: Key([0; 32]),
             sign: Key([0; 32]),
-            address: Signed::new(&Seed::generate(), "prova", String::new()),
+            address: Signed::new(&Seed::generate(), "test", String::new()),
         }
     }
     #[tokio::test]
@@ -137,7 +137,7 @@ mod tests {
     }
     #[tokio::test]
     async fn someone_in_the_middle_shows_different_numbers() {
-        // chi ruba il codice fa due canali e ripassa gli stessi messaggi
+        // whoever steals the code opens two channels and relays the same messages
         let ((mut g, mut m1), (mut m2, mut o)) = (pair().await, pair().await);
         let relay = async {
             tokio::io::copy_bidirectional(&mut m1.io, &mut m2.io)

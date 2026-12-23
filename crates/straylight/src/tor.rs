@@ -1,4 +1,4 @@
-//! Tor, tramite Arti, dentro il programma.
+//! Tor, through Arti, inside the program.
 use crate::channel::BoxIo;
 use crate::error::{Error, Result};
 use crate::keys::{Key, Seed};
@@ -19,7 +19,7 @@ use tor_hsservice::config::{OnionServiceConfig, OnionServiceConfigBuilder};
 use tor_rtcompat::PreferredRuntime;
 
 const PORT: u16 = 7000;
-/// Dopo quanto tempo di irraggiungibilita' si riaccende il servizio.
+/// How long a service may stay unreachable before it is restarted.
 const RESTART_AFTER: Duration = Duration::from_secs(300);
 
 type Client = Arc<TorClient<PreferredRuntime>>;
@@ -34,17 +34,18 @@ fn tor_err(e: impl std::fmt::Display) -> Error {
 
 impl Tor {
     pub fn start(dir: &Path) -> Result<Arc<Self>> {
-        #[allow(deprecated)] // Tor non usa questa parte per la sua cifratura tra nodi e dispositivi
+        #[allow(deprecated)]
+        // Tor does not use this part for its own encryption between relays and devices
         let _ = rustls::crypto::ring::default_provider().install_default();
         let mut b =
-            TorClientConfigBuilder::from_directories(dir.join("tor/stato"), dir.join("tor/cache"));
+            TorClientConfigBuilder::from_directories(dir.join("tor/state"), dir.join("tor/cache"));
         b.address_filter().allow_onion_addrs(true);
-        // Difende il primo nodo del percorso, quello che vede il nostro IP, da chi
-        // prova a risalirci un nodo alla volta. Arti di suo usa la forma leggera.
+        // Protects the first relay of the path, the one that sees our IP address, from
+        // anyone trying to trace it back hop by hop. Arti defaults to the light form.
         b.vanguards()
             .mode(ExplicitOrAuto::Explicit(VanguardMode::Full));
-        // La nostra cartella e' gia' controllata da `Store`; qui si evita solo
-        // di rifiutare i livelli superiori.
+        // `Store` has already checked our folder; this only avoids rejecting
+        // the directories above it.
         b.storage().permissions().ignore_prefix(dir.to_path_buf());
         let config = b.build().map_err(tor_err)?;
         let client = TorClient::builder()
@@ -56,7 +57,7 @@ impl Tor {
         tokio::spawn(s.run_until_cancelled_owned(async move {
             let mut wait = 2;
             while let Err(e) = c.bootstrap().await {
-                tracing::warn!("Tor non parte, riprovo tra {wait}s: {e}");
+                tracing::warn!("Tor does not start, retrying in {wait}s: {e}");
                 sleep(Duration::from_secs(wait)).await;
                 wait = (wait * 2).min(60);
             }
@@ -74,7 +75,7 @@ impl Transport for Tor {
         Box::pin(async move {
             let id: arti_client::HsId = onion
                 .parse()
-                .map_err(|_| Error::Security("indirizzo non .onion"))?;
+                .map_err(|_| Error::Security("not an .onion address"))?;
             if self
                 .client
                 .get_service_discovery_key(id)
@@ -100,7 +101,7 @@ impl Transport for Tor {
         })
     }
     fn listen(&self, label: &str, onion: &Seed, allowed: Vec<Key>) -> Result<Listener> {
-        config(label, &allowed)?; // errori subito, non in sottofondo
+        config(label, &allowed)?; // errors now, not in the background
         let (tx, incoming) = mpsc::channel(16);
         let (allowed, rx) = watch::channel(allowed);
         let stop = CancellationToken::new();
@@ -122,13 +123,13 @@ impl Transport for Tor {
     fn status(&self) -> (bool, String) {
         let s = self.client.bootstrap_status();
         if s.ready_for_traffic() {
-            (true, "collegato a Tor".into())
+            (true, "connected to Tor".into())
         } else if let Some(b) = s.blocked() {
-            (false, format!("Tor non raggiungibile ({b})"))
+            (false, format!("Tor cannot be reached ({b})"))
         } else {
             (
                 false,
-                format!("collegamento a Tor in corso, {:.0}%", s.as_frac() * 100.0),
+                format!("connecting to Tor, {:.0}%", s.as_frac() * 100.0),
             )
         }
     }
@@ -150,7 +151,7 @@ fn config(label: &str, allowed: &[Key]) -> Result<OnionServiceConfig> {
     b.build().map_err(tor_err)
 }
 
-/// Tiene acceso l'indirizzo, riaccendendolo se resta irraggiungibile.
+/// Keeps the address up, restarting it if it stays unreachable.
 async fn serve(
     client: Client,
     label: String,
@@ -158,13 +159,13 @@ async fn serve(
     mut allowed: watch::Receiver<Vec<Key>>,
     tx: mpsc::Sender<BoxIo>,
 ) {
-    let limit = std::env::var("STRAYLIGHT_RIAVVIO_SECONDI")
+    let limit = std::env::var("STRAYLIGHT_RESTART_SECONDS")
         .ok()
         .and_then(|s| s.parse().ok())
         .map_or(RESTART_AFTER, Duration::from_secs);
     loop {
         if let Err(e) = run(&client, &label, &onion, &mut allowed, &tx, limit).await {
-            tracing::warn!("servizio Tor «{label}»: {e}");
+            tracing::warn!("Tor service {label}: {e}");
         }
         if tx.is_closed() {
             return;
@@ -182,7 +183,7 @@ async fn run(
 ) -> Result<()> {
     let keys = allowed.borrow_and_update().clone();
     let pair = HsIdKeypair::from(onion.onion_keypair());
-    // La prima volta la chiave entra nel deposito di Arti; poi c'e' gia'.
+    // The first time the key goes into Arti's keystore; later it is already there.
     let (svc, requests) = match client.launch_onion_service_with_hsid(config(label, &keys)?, pair) {
         Ok(Some(x)) => (x.0, x.1.boxed()),
         _ => client
@@ -197,9 +198,9 @@ async fn run(
         .map(|a| a.display_unredacted().to_string())
         != Some(onion.onion())
     {
-        return Err(Error::Security("indirizzo diverso dal previsto"));
+        return Err(Error::Security("unexpected address"));
     }
-    tracing::info!("servizio Tor «{label}» acceso");
+    tracing::info!("Tor service {label} is up");
     let mut streams = tor_hsservice::handle_rend_requests(requests).boxed();
     let mut tick = tokio::time::interval(Duration::from_secs(5));
     let mut down_since: Option<Instant> = None;
@@ -207,7 +208,7 @@ async fn run(
         tokio::select! {
             r = streams.next() => {
                 use tor_proto::stream::IncomingStreamRequest as I;
-                let Some(r) = r else { return Err(Error::Tor("servizio terminato".into())) };
+                let Some(r) = r else { return Err(Error::Tor("service ended".into())) };
                 if !matches!(r.request(), I::Begin(b) if b.port().get() == PORT) {
                     let _ = r.shutdown_circuit();
                     continue;
@@ -228,7 +229,7 @@ async fn run(
                 if svc.status().state().is_fully_reachable() {
                     down_since = None;
                 } else if down_since.get_or_insert_with(Instant::now).elapsed() > limit {
-                    return Err(Error::Tor(format!("irraggiungibile da {}s, lo riaccendo", limit.as_secs())));
+                    return Err(Error::Tor(format!("unreachable for {}s, restarting it", limit.as_secs())));
                 }
             }
         }

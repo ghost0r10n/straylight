@@ -1,13 +1,13 @@
-# In Solo Tor nessun codice puo' aprire connessioni di rete per conto suo.
-# L'unica eccezione (127.0.0.1) e' in crates/straylight/src/local.rs.
+# In Tor only mode no code may open network connections on its own.
+# The only exception (127.0.0.1) lives in crates/straylight/src/local.rs.
 disallowed-methods = [
-  { path = "tokio::net::TcpStream::connect", reason = "usa Transport (Tor) oppure local.rs" },
-  { path = "std::net::TcpStream::connect", reason = "usa Transport (Tor) oppure local.rs" },
-  { path = "std::net::TcpStream::connect_timeout", reason = "usa Transport (Tor) oppure local.rs" },
-  { path = "tokio::net::TcpSocket::connect", reason = "usa Transport (Tor) oppure local.rs" },
-  { path = "tokio::net::TcpListener::bind", reason = "solo 127.0.0.1, in local.rs" },
-  { path = "std::net::TcpListener::bind", reason = "solo 127.0.0.1, in local.rs" },
-  { path = "tokio::net::UdpSocket::bind", reason = "niente UDP" },
-  { path = "std::net::UdpSocket::bind", reason = "niente UDP" },
-  { path = "tokio::net::lookup_host", reason = "niente DNS" },
+  { path = "tokio::net::TcpStream::connect", reason = "use Transport (Tor) or local.rs" },
+  { path = "std::net::TcpStream::connect", reason = "use Transport (Tor) or local.rs" },
+  { path = "std::net::TcpStream::connect_timeout", reason = "use Transport (Tor) or local.rs" },
+  { path = "tokio::net::TcpSocket::connect", reason = "use Transport (Tor) or local.rs" },
+  { path = "tokio::net::TcpListener::bind", reason = "127.0.0.1 only, in local.rs" },
+  { path = "std::net::TcpListener::bind", reason = "127.0.0.1 only, in local.rs" },
+  { path = "tokio::net::UdpSocket::bind", reason = "no UDP" },
+  { path = "std::net::UdpSocket::bind", reason = "no UDP" },
+  { path = "tokio::net::lookup_host", reason = "no DNS" },
 ]

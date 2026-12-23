@@ -1,4 +1,4 @@
-//! File su disco, leggibili solo dall'utente.
+//! Files on disk, readable only by the user.
 use crate::error::{Result, user};
 use crate::keys::random;
 use serde::{Serialize, de::DeserializeOwned};
@@ -14,7 +14,7 @@ pub(crate) struct Store {
 fn private(p: &Path) -> Result<()> {
     if fs::metadata(p)?.mode() & 0o077 != 0 {
         return user(format!(
-            "{} è leggibile da altri utenti: correggi i permessi prima di continuare",
+            "{} can be read by other users: fix its permissions before going on",
             p.display()
         ));
     }
@@ -30,12 +30,10 @@ impl Store {
             .create(true)
             .truncate(false)
             .mode(0o600)
-            .open(dir.join("in-uso"))?;
+            .open(dir.join("in-use"))?;
         match lock.try_lock() {
             Ok(()) => Ok(Self { dir, _lock: lock }),
-            Err(TryLockError::WouldBlock) => {
-                user("Straylight è già in funzione con questa cartella")
-            }
+            Err(TryLockError::WouldBlock) => user("Straylight is already running with this folder"),
             Err(TryLockError::Error(e)) => Err(e.into()),
         }
     }
@@ -53,7 +51,7 @@ impl Store {
             Err(e) => Err(e.into()),
         }
     }
-    /// Scrive un file nuovo e poi lo scambia: un'interruzione non lascia file a meta'.
+    /// Writes a new file, then swaps it in: an interruption never leaves half a file.
     pub fn save<T: Serialize>(&self, name: &str, value: &T) -> Result<()> {
         let tmp = self
             .dir
@@ -83,7 +81,7 @@ mod tests {
     #[test]
     fn files_are_private_and_locked() {
         let t = tempfile::tempdir().unwrap();
-        let dir = t.path().join("rete");
+        let dir = t.path().join("net");
         let s = Store::open(&dir).unwrap();
         s.save("a.json", &1).unwrap();
         s.save("a.json", &2).unwrap();
@@ -95,7 +93,7 @@ mod tests {
         assert_eq!(fs::metadata(&dir).unwrap().mode() & 0o777, 0o700);
         assert!(
             Store::open(&dir).is_err(),
-            "due programmi sulla stessa cartella"
+            "two programs on the same folder"
         );
         fs::set_permissions(dir.join("a.json"), fs::Permissions::from_mode(0o644)).unwrap();
         assert!(s.load::<i32>("a.json").is_err());

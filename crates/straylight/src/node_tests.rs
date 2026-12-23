@@ -1,4 +1,4 @@
-//! Reti intere su una Internet finta in memoria: stesso codice, senza Tor.
+//! Whole networks on a fake in-memory Internet: same code, without Tor.
 use super::*;
 use crate::transport::fake::{FakeNet, Hub};
 use tempfile::TempDir;
@@ -12,7 +12,7 @@ struct Pc {
 impl Pc {
     async fn restart(&mut self) {
         self.node.clone().shutdown().await;
-        // due copie del nodo: la nostra tiene ancora la cartella
+        // two copies of the node: ours still holds the folder
         let placeholder = tmp();
         Node::create(placeholder.path(), "x", "x", None).unwrap();
         self.node = Node::start_with(Store::open(placeholder.path()).unwrap(), self.net.clone())
@@ -34,7 +34,7 @@ async fn open(p: &Path) -> Store {
 }
 async fn owner(hub: &Hub) -> (Pc, String) {
     let (dir, net) = (tmp(), FakeNet::new(hub));
-    let rec = Node::create(dir.path(), "casa", "pc", None).unwrap();
+    let rec = Node::create(dir.path(), "home", "pc", None).unwrap();
     let node = Node::start_with(open(dir.path()).await, net.clone())
         .await
         .unwrap();
@@ -56,12 +56,12 @@ async fn join(hub: &Hub, owner: &Node, name: &str) -> Pc {
         },
         Node::join_with(&store, net.clone(), &secret, name, |n| seen = n.into())
     );
-    assert_eq!(g.unwrap(), "casa");
+    assert_eq!(g.unwrap(), "home");
     assert_eq!(c, seen);
     let node = Node::start_with(store, net.clone()).await.unwrap();
     Pc { dir, net, node }
 }
-/// Un servizio locale che ripete cio' che riceve.
+/// A local service that echoes what it receives.
 #[allow(clippy::disallowed_methods)]
 async fn echo() -> u16 {
     let l = local::listen(0).await.unwrap();
@@ -78,11 +78,11 @@ async fn echo() -> u16 {
 }
 async fn works(s: &mut (impl tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin)) -> bool {
     let f = async {
-        s.write_all(b"ciao").await?;
+        s.write_all(b"ping").await?;
         s.flush().await?;
         let mut b = [0; 4];
         s.read_exact(&mut b).await?;
-        Ok::<_, std::io::Error>(b == *b"ciao")
+        Ok::<_, std::io::Error>(b == *b"ping")
     };
     matches!(timeout(Duration::from_secs(5), f).await, Ok(Ok(true)))
 }
@@ -93,7 +93,7 @@ async fn eventually(what: &str, f: impl Fn() -> bool) {
         }
         sleep(Duration::from_millis(20)).await;
     }
-    panic!("mai successo: {what}");
+    panic!("never happened: {what}");
 }
 fn version(p: &Pc) -> (u64, usize) {
     let r = p.node.roster();
@@ -104,9 +104,9 @@ fn version(p: &Pc) -> (u64, usize) {
 async fn invite_expose_connect() {
     let hub = Hub::default();
     let (a, _) = owner(&hub).await;
-    let b = join(&hub, &a.node, "portatile").await;
+    let b = join(&hub, &a.node, "laptop").await;
     let port = echo().await;
-    // non esposta: rifiutata
+    // not exposed: refused
     assert!(
         b.node
             .open("pc", port)
@@ -114,23 +114,23 @@ async fn invite_expose_connect() {
             .err()
             .unwrap()
             .to_string()
-            .contains("non è aperta")
+            .contains("is not open")
     );
     a.node.expose(port).unwrap();
     let mut s = b.node.open("pc", port).await.unwrap();
     assert!(works(&mut s).await);
-    // porta locale: la stessa e' occupata dal servizio, quindi se ne sceglie un'altra
+    // local port: the same one is taken by the service, so another is picked
     let f = b.node.connect("pc", port, None).await.unwrap();
     assert_ne!(f.local, port);
     let mut tcp = local::connect(f.local).await.unwrap();
     assert!(works(&mut tcp).await);
     assert_eq!(b.node.connect("pc", port, None).await.unwrap(), f);
-    // togliere l'esposizione chiude anche i canali aperti
+    // withdrawing the service also closes streams that are already open
     a.node.unexpose(port).unwrap();
     assert!(!works(&mut s).await);
     assert!(b.node.open("pc", port).await.is_err());
     b.node.disconnect("pc", port).unwrap();
-    eventually("porta locale chiusa", || {
+    eventually("local port closed", || {
         std::net::TcpListener::bind_ok(f.local)
     })
     .await;
@@ -153,7 +153,7 @@ async fn invites_work_once_and_only_for_the_owner() {
     let code = inv.code();
     let secret = Secret::parse(&code).unwrap();
     let (d1, n1) = (tmp(), FakeNet::new(&hub));
-    // rifiutato dal proprietario
+    // refused by the owner
     let store = open(d1.path()).await;
     let (_, g) = tokio::join!(
         async { inv.wait().await.unwrap().refuse().await },
@@ -163,9 +163,9 @@ async fn invites_work_once_and_only_for_the_owner() {
     assert_eq!(version(&a), (1, 1));
     assert!(
         load_network(&store).is_err(),
-        "chi e' rifiutato non riceve nulla"
+        "a refused device receives nothing"
     );
-    // lo stesso codice non serve piu'
+    // the same code is now useless
     assert!(
         n1.connect(&secret.onion().onion(), &secret.discovery())
             .await
@@ -174,7 +174,7 @@ async fn invites_work_once_and_only_for_the_owner() {
     let b = join(&hub, &a.node, "b").await;
     assert!(b.node.invite(None).await.is_err());
     assert!(b.node.remove("pc", None).await.is_err());
-    // nome gia' usato
+    // name already taken
     let inv = a.node.invite(None).await.unwrap();
     let secret = Secret::parse(&inv.code()).unwrap();
     let (o, g) = tokio::join!(
@@ -190,7 +190,7 @@ async fn removal_cuts_open_streams_everywhere() {
     let (a, _) = owner(&hub).await;
     let b = join(&hub, &a.node, "b").await;
     let x = join(&hub, &a.node, "x").await;
-    eventually("b conosce x", || version(&b) == (3, 3)).await;
+    eventually("b knows x", || version(&b) == (3, 3)).await;
     let port = echo().await;
     a.node.expose(port).unwrap();
     b.node.expose(port).unwrap();
@@ -199,7 +199,7 @@ async fn removal_cuts_open_streams_everywhere() {
         x.node.open("b", port).await.unwrap(),
     );
     assert!(works(&mut to_a).await && works(&mut to_b).await);
-    // e un canale nell'altro verso
+    // and a stream the other way round
     x.node.expose(port).unwrap();
     let mut from_b = b.node.open("x", port).await.unwrap();
     assert!(works(&mut from_b).await);
@@ -210,26 +210,26 @@ async fn removal_cuts_open_streams_everywhere() {
     assert!(!matches!(
         timeout(Duration::from_secs(2), to_a.read(&mut buf))
             .await
-            .expect("ancora aperto"),
+            .expect("still open"),
         Ok(1..)
     ));
     assert!(!matches!(
         timeout(Duration::from_secs(5), to_b.read(&mut buf))
             .await
-            .expect("ancora aperto su b"),
+            .expect("still open on b"),
         Ok(1..)
     ));
     assert!(!matches!(
         timeout(Duration::from_secs(5), from_b.read(&mut buf))
             .await
-            .expect("ancora aperto da b"),
+            .expect("still open from b"),
         Ok(1..)
     ));
     assert!(t.elapsed() < Duration::from_secs(5));
     assert_eq!(version(&b), (4, 2));
     assert!(x.node.open("pc", port).await.is_err());
     assert!(x.node.open("b", port).await.is_err());
-    // b continua a funzionare
+    // b keeps working
     assert!(works(&mut b.node.open("pc", port).await.unwrap()).await);
 }
 
@@ -239,7 +239,7 @@ async fn a_device_that_was_off_learns_before_opening() {
     let (a, _) = owner(&hub).await;
     let mut b = join(&hub, &a.node, "b").await;
     let x = join(&hub, &a.node, "x").await;
-    eventually("b conosce x", || version(&b) == (3, 3)).await;
+    eventually("b knows x", || version(&b) == (3, 3)).await;
     let port = echo().await;
     b.node.expose(port).unwrap();
     b.net.online.send_replace(false);
@@ -247,14 +247,10 @@ async fn a_device_that_was_off_learns_before_opening() {
     a.node.remove("x", None).await.unwrap();
     b.net.online.send_replace(true);
     b.restart().await;
-    // x ci prova subito, mentre b ha ancora il vecchio elenco su disco
+    // x tries at once, while b still has the old list on disk
     assert!(x.node.open("b", port).await.is_err());
-    eventually("b aggiornato", || version(&b) == (4, 2)).await;
-    assert_eq!(
-        b.node.status().exposed[0].port,
-        port,
-        "le impostazioni restano"
-    );
+    eventually("b updated", || version(&b) == (4, 2)).await;
+    assert_eq!(b.node.status().exposed[0].port, port, "settings survive");
 }
 
 #[tokio::test]
@@ -264,16 +260,16 @@ async fn devices_pass_the_list_on_without_the_owner() {
     let b = join(&hub, &a.node, "b").await;
     let mut c = join(&hub, &a.node, "c").await;
     let _x = join(&hub, &a.node, "x").await;
-    eventually("tutti", || version(&b).0 == 4 && version(&c).0 == 4).await;
+    eventually("everyone", || version(&b).0 == 4 && version(&c).0 == 4).await;
     c.net.online.send_replace(false);
     c.node.clone().shutdown().await;
     a.node.remove("x", None).await.unwrap();
-    eventually("b aggiornato", || version(&b).0 == 5).await;
+    eventually("b updated", || version(&b).0 == 5).await;
     a.net.online.send_replace(false);
-    a.node.clone().shutdown().await; // proprietario spento
+    a.node.clone().shutdown().await; // owner switched off
     c.net.online.send_replace(true);
     c.restart().await;
-    eventually("c aggiornato da b", || version(&c) == (5, 3)).await;
+    eventually("c updated by b", || version(&c) == (5, 3)).await;
 }
 
 #[tokio::test]
@@ -283,7 +279,7 @@ async fn old_lists_are_ignored() {
     let b = join(&hub, &a.node, "b").await;
     let (id, old) = (a.node.0.me, b.node.news());
     let _c = join(&hub, &a.node, "c").await;
-    eventually("b aggiornato", || version(&b).0 == 3).await;
+    eventually("b updated", || version(&b).0 == 3).await;
     b.node.offer(&id, old).await.unwrap();
     assert_eq!(version(&b).0, 3);
     let (other, _) = owner(&Hub::default()).await;
@@ -296,7 +292,7 @@ async fn recovery_key_makes_a_new_owner() {
     let (a, recovery) = owner(&hub).await;
     let mut b = join(&hub, &a.node, "b").await;
     let c = join(&hub, &a.node, "c").await;
-    eventually("b aggiornato", || version(&b).0 == 3).await;
+    eventually("b updated", || version(&b).0 == 3).await;
     b.node.clone().shutdown().await;
     let old = std::mem::replace(&mut b.node, a.node.clone());
     drop(old);
@@ -306,16 +302,16 @@ async fn recovery_key_makes_a_new_owner() {
     b.node = Node::start_with(open(b.dir.path()).await, b.net.clone())
         .await
         .unwrap();
-    eventually("nuovo proprietario ovunque", || {
+    eventually("new owner everywhere", || {
         [&a, &c].iter().all(|p| p.node.roster().epoch == 1)
     })
     .await;
     assert!(
         a.node.invite(None).await.is_err(),
-        "il vecchio proprietario non comanda piu'"
+        "the former owner is no longer in charge"
     );
     b.node.remove("pc", None).await.unwrap();
-    eventually("c aggiornato", || version(&c).1 == 2).await;
+    eventually("c updated", || version(&c).1 == 2).await;
 }
 
 #[tokio::test]
@@ -356,7 +352,7 @@ async fn big_transfer_does_not_block_messages() {
         w.write_all(&sent).await.unwrap();
         w.shutdown().await.unwrap()
     });
-    // finche' nessuno legge, il file grosso e' fermo: i messaggi passano lo stesso
+    // until someone reads, the big file is stuck: messages still get through
     sleep(Duration::from_millis(200)).await;
     assert!(!up.is_finished());
     assert!(works(&mut b.node.open("pc", port).await.unwrap()).await);
@@ -377,15 +373,15 @@ async fn a_call_that_hangs_uses_the_link_that_arrives() {
     let hub = Hub::default();
     let (a, _) = owner(&hub).await;
     let b = join(&hub, &a.node, "b").await;
-    eventually("scambio iniziale", || {
+    eventually("first exchange", || {
         lock(&a.node.0.acked).len() == 1 && lock(&b.node.0.acked).len() == 1
     })
     .await;
     for l in lock(&b.node.0.links).drain(..) {
         l.close()
     }
-    eventually("chiuso", || a.node.live(&b.node.0.me).is_none()).await;
-    // la chiamata di b resta appesa: qualcuno tiene occupata la linea
+    eventually("closed", || a.node.live(&b.node.0.me).is_none()).await;
+    // b's call hangs: something is keeping the line busy
     let line = lock(&b.node.0.dialing)
         .entry(a.node.0.me)
         .or_default()
@@ -407,7 +403,7 @@ async fn a_call_that_hangs_uses_the_link_that_arrives() {
 fn onion(p: &Pc) -> String {
     lock(&p.node.0.book)[&p.node.0.me].onion.clone()
 }
-/// Quale indirizzo di `other` conosce `p`.
+/// Which address of `other` does `p` know.
 fn knows(p: &Pc, other: &Pc) -> Option<String> {
     let b = lock(&p.node.0.book);
     b.get(&other.node.0.me).map(|a| a.onion.clone())
@@ -423,7 +419,7 @@ async fn removal_gives_everyone_a_new_address() {
     let mut b = join(&hub, &a.node, "b").await;
     let c = join(&hub, &a.node, "c").await;
     let x = join(&hub, &a.node, "x").await;
-    eventually("tutti si conoscono", || {
+    eventually("everyone knows everyone", || {
         [&a, &b, &c, &x]
             .iter()
             .all(|p| version(p).0 == 4 && lock(&p.node.0.book).len() == 4)
@@ -434,7 +430,7 @@ async fn removal_gives_everyone_a_new_address() {
     let mut open_before = c.node.open("b", port).await.unwrap();
     let before = [onion(&a), onion(&b), onion(&c)];
     a.node.remove("x", None).await.unwrap();
-    eventually("indirizzi nuovi, noti a tutti, vecchi spenti", || {
+    eventually("new addresses, known to all, old ones off", || {
         let all = [&a, &b, &c];
         all.iter().zip(&before).all(|(p, old)| {
             onion(p) != *old
@@ -443,10 +439,10 @@ async fn removal_gives_everyone_a_new_address() {
         })
     })
     .await;
-    // chi resta non se ne accorge
+    // those who stay do not notice
     assert!(works(&mut open_before).await);
     assert!(works(&mut c.node.open("b", port).await.unwrap()).await);
-    // l'escluso conosce solo indirizzi spenti, anche con la sua chiave Tor
+    // the removed device only knows dead addresses, even with its Tor key
     let known: Vec<_> = lock(&x.node.0.book)
         .values()
         .map(|a| a.onion.clone())
@@ -455,7 +451,7 @@ async fn removal_gives_everyone_a_new_address() {
         assert!(known.contains(old) && !known.contains(&onion(p)));
         assert!(x.net.connect(old, &x.node.0.keys.discovery).await.is_err());
     }
-    // un nuovo ingresso non fa cambiare indirizzo; un riavvio nemmeno
+    // a new device does not change addresses; neither does a restart
     let now = onion(&b);
     let _d = join(&hub, &a.node, "d").await;
     b.restart().await;
@@ -469,11 +465,11 @@ async fn who_was_off_is_found_after_everyone_moved() {
     let (mut a, _) = owner(&hub).await;
     let mut b = join(&hub, &a.node, "b").await;
     let _x = join(&hub, &a.node, "x").await;
-    eventually("b conosce x", || version(&b) == (3, 3)).await;
+    eventually("b knows x", || version(&b) == (3, 3)).await;
     b.net.online.send_replace(false);
     b.node.clone().shutdown().await;
     a.node.remove("x", None).await.unwrap();
-    // con b spento il vecchio indirizzo resta, ma non per sempre
+    // with b off the old address stays, but not forever
     sleep(Duration::from_millis(300)).await;
     assert_eq!(listening(&a), 2);
     let mut late = serde_json::to_value(&*lock(&a.node.0.mine)).unwrap();
@@ -482,10 +478,10 @@ async fn who_was_off_is_found_after_everyone_moved() {
     a.node.tidy_addresses().unwrap();
     assert_eq!(listening(&a), 1);
     a.restart().await;
-    // b torna conoscendo solo indirizzi spenti: lo richiama a
+    // b comes back knowing only dead addresses: a calls it
     b.net.online.send_replace(true);
     b.restart().await;
-    eventually("b ritrovato e con indirizzo nuovo", || {
+    eventually("b found again, with a new address", || {
         version(&b) == (4, 2)
             && knows(&b, &a) == Some(onion(&a))
             && knows(&a, &b) == Some(onion(&b))
@@ -500,12 +496,12 @@ async fn others_cannot_change_an_address() {
     let (a, _) = owner(&hub).await;
     let b = join(&hub, &a.node, "b").await;
     let c = join(&hub, &a.node, "c").await;
-    eventually("tutti", || {
+    eventually("everyone", || {
         lock(&a.node.0.book).len() == 3 && lock(&c.node.0.book).len() == 3
     })
     .await;
     let (id_b, id_c, right) = (b.node.0.me, c.node.0.me, onion(&b));
-    // c firma con la propria chiave un indirizzo «di b», con un numero piu' alto
+    // c signs an address "of b" with its own key and a higher number
     let fake = Mine::new((9, 9))
         .after(50)
         .signed(&c.node.0.keys.sign)
@@ -514,7 +510,7 @@ async fn others_cannot_change_an_address() {
     n.addresses.insert(id_b, fake.signed);
     a.node.offer(&id_c, n).await.unwrap();
     assert_eq!(knows(&a, &b), Some(right));
-    // un numero gia' visto non torna indietro
+    // a number already seen does not go backwards
     let old = a.node.news();
     let newer = lock(&b.node.0.mine).renewed((0, 3));
     b.node.set_mine(newer).unwrap();
@@ -535,21 +531,21 @@ async fn services_can_be_for_some_devices_only() {
         let v: Vec<String> = names.iter().map(|n| n.to_string()).collect();
         a.node.expose_to(port, &v)
     };
-    assert!(to(&[]).is_err() && to(&["nessuno"]).is_err() && to(&["pc"]).is_err());
+    assert!(to(&[]).is_err() && to(&["nobody"]).is_err() && to(&["pc"]).is_err());
     assert!(a.node.status().exposed.is_empty());
     to(&["b"]).unwrap();
     let mut s = b.node.open("pc", port).await.unwrap();
     assert!(works(&mut s).await);
     let no = c.node.open("pc", port).await.err().unwrap().to_string();
-    assert!(no.contains("non è aperta"), "{no}");
+    assert!(no.contains("is not open"), "{no}");
     assert_eq!(a.node.status().exposed[0].only, Some(vec!["b".to_owned()]));
-    // cambiare i permessi vale anche per i canali gia' aperti
+    // changing permissions also affects open streams
     to(&["c"]).unwrap();
     assert!(!works(&mut s).await);
     assert!(b.node.open("pc", port).await.is_err());
     assert!(works(&mut c.node.open("pc", port).await.unwrap()).await);
-    // tolto l'unico autorizzato, il servizio si chiude: non passa a tutti,
-    // e nemmeno a un dispositivo nuovo con lo stesso nome
+    // with the only allowed device gone the service closes: it does not open to
+    // everyone, nor to a new device with the same name
     a.node.remove("c", None).await.unwrap();
     assert!(a.node.status().exposed.is_empty());
     let c2 = join(&hub, &a.node, "c").await;
@@ -566,21 +562,21 @@ async fn owner_password_guards_invites_and_removals() {
     let old = std::mem::replace(&mut a.node, b.node.clone());
     drop(old);
     drop(open(a.dir.path()).await);
-    let right = Some("cavallo giallo");
+    let right = Some("yellow horse");
     Node::set_password(a.dir.path(), None, right).unwrap();
-    assert!(Node::set_password(a.dir.path(), Some("altra password"), None).is_err());
+    assert!(Node::set_password(a.dir.path(), Some("other password"), None).is_err());
     assert!(Node::set_password(b.dir.path(), None, right).is_err());
     a.node = Node::start_with(open(a.dir.path()).await, a.net.clone())
         .await
         .unwrap();
-    // senza password la rete funziona, ma non si cambia chi c'e'
+    // without the password the network works, but membership cannot change
     let port = echo().await;
     a.node.expose(port).unwrap();
     assert!(works(&mut b.node.open("pc", port).await.unwrap()).await);
     let asks = |r: Result<()>| matches!(r, Err(Error::PasswordNeeded));
     assert!(asks(a.node.invite(None).await.map(drop)));
     assert!(asks(a.node.remove("b", None).await));
-    assert!(a.node.remove("b", Some("cavallo gialla")).await.is_err());
+    assert!(a.node.remove("b", Some("yellow house")).await.is_err());
     assert_eq!(version(&a), (2, 2));
     a.node.invite(right).await.unwrap();
     a.node.remove("b", right).await.unwrap();

@@ -1,6 +1,6 @@
 [package]
 name = "straylight"
-description = "Reti private sopra Tor per i tuoi dispositivi"
+description = "Private networks over Tor for your own devices"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

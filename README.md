@@ -1,96 +1,111 @@
 # Straylight
 
-**Una rete privata tra i tuoi dispositivi. Ci entra solo chi inviti tu.**
+**Take back the free network.**
 
-Il computer di casa, il portatile, il PC di tua madre: con Straylight si raggiungono tra loro ovunque siano, come se fossero nella stessa stanza. Non serve un account, non si paga nulla, non devi toccare il router.
+Tor is thousands of computers lent by volunteers so that people can talk without being watched. Somewhere along the way it got a scary reputation, and most people never tried it.
 
-> **Versione di prova.** Nessun esperto esterno ha ancora controllato la sicurezza. Non usarla per cose delicate. Hai trovato una falla? Leggi [SECURITY.md](SECURITY.md).
+We think it belongs in ordinary life. Straylight uses Tor for the most ordinary thing there is: reaching your own devices. Your home computer, your laptop, your mother's PC find each other wherever they are, and only the devices you invite can come in.
 
-## A cosa serve
-- Rivedere da fuori le **foto** che stanno sul PC di casa.
-- Usare il **tuo server** senza metterlo su Internet.
-- **Aiutare un genitore** con il computer, da lontano.
-- Condividere i **documenti di un piccolo studio** tra poche persone.
+No account. No company in the middle. Nothing to pay. Nothing to change on your router.
 
-## Come funziona, in breve
-I tuoi dispositivi si parlano attraverso **Tor**, una rete tenuta in piedi da volontari e nata per proteggere la privacy. I messaggi passano da più computer in giro per il mondo e nessuno di questi sa insieme chi sei, con chi parli e cosa dici. In più, Straylight cifra tutto da un tuo dispositivo all'altro.
+**[See the site](https://ghost0r10n.github.io/straylight/)**
 
-Non c'è un'azienda in mezzo: la rete esiste finché i tuoi dispositivi sono accesi. Straylight non raccoglie nessun dato.
+> **Test version.** No outside expert has reviewed its security yet. Do not rely on it for anything sensitive. Found a flaw? Read [SECURITY.md](SECURITY.md).
 
-## Collega due dispositivi
-Per ora serve Linux e un po' di confidenza con il terminale.
+## What people do with it
+- Look at the **photos** on the home computer while away.
+- Use **your own server** without putting it on the Internet.
+- **Help a parent** with their computer from far away.
+- Share the **documents of a small office** among a few people.
 
-**1. Sul PC di casa**, crea la rete e lasciala accesa:
+## How it works, briefly
+Your devices talk through Tor. Messages hop across several volunteers' computers around the world, and no single one of them knows who you are, who you talk to and what you say. On top of that, Straylight encrypts everything from one of your devices to the other.
+
+If Tor does not work, Straylight stops. It never falls back to a direct connection.
+
+Straylight collects no data at all.
+
+## Install
+Linux only for now, and you need to be comfortable with a terminal. With Rust 1.92 or newer:
 ```
-stray crea casa --nome pc-casa
-stray avvia
-```
-Puoi scegliere una **password**: servirà per invitare e togliere dispositivi. Ti viene poi mostrata una **chiave di recupero**: scrivila su carta. Serve se quel PC si rompe o se dimentichi la password.
-
-**2. Invita il portatile**, da un altro terminale del PC di casa:
-```
-stray invita
+git clone https://github.com/ghost0r10n/straylight
+cd straylight
+cargo build --release        # the command ends up in target/release/stray
 ```
 
-**3. Sul portatile**, scrivi il codice che hai ricevuto:
+## Connect two devices
+**1. On the home computer**, create the network and keep it running:
 ```
-stray entra --nome portatile
-stray avvia
+stray create home --name home-pc
+stray start
 ```
-Sui due schermi appare lo stesso numero. Se coincide, conferma sul PC di casa.
+You can choose a **password**: it will be needed to invite and remove devices. Then you are shown a **recovery key**: write it on paper. You need it if that computer breaks or you forget the password.
 
-**4. Usa un servizio.** Se sul PC di casa hai un sito o un programma sulla porta 8080:
+**2. Invite the laptop**, from another terminal on the home computer:
 ```
-stray esponi 8080              # sul PC di casa
-stray collega pc-casa:8080     # sul portatile
+stray invite
 ```
-Ora sul portatile lo trovi all'indirizzo `http://127.0.0.1:8080`. Subito dopo un invito può volerci un minuto.
 
-Per aprirlo solo a qualcuno: `stray esponi 8080 --a portatile`.
-
-Per vedere chi c'è: `stray lista`. Per togliere un dispositivo: `stray togli portatile`. Per cambiare la password, a programma fermo: `stray password`.
-
-## Cosa protegge
-- Quello che i dispositivi si dicono: nessuno in mezzo può leggerlo.
-- L'ingresso: chi non hai invitato resta fuori, anche se scopre l'indirizzo.
-- Chi togli resta fuori: gli altri dispositivi cambiano da soli il proprio indirizzo nella rete, e quello che conosceva smette di funzionare.
-- Il tuo indirizzo Internet: Straylight non lo comunica agli altri dispositivi. Se Tor non funziona si ferma, e non prova altre strade.
-
-## Cosa non protegge
-- **Non ti rende invisibile.** Chi gestisce la tua connessione può vedere che usi Tor.
-- **Non è adatta a chi rischia grosso se viene scoperto.** Esistono studi su come risalire, con tempo e mezzi, a chi tiene acceso un servizio su Tor. Usiamo la difesa più forte che Tor offre, ma nessuno può garantire che basti.
-- **Non ripara un dispositivo infetto**, e non ti difende da una persona che hai invitato tu.
-- **Le pagine web degli altri dispositivi** possono far scoprire il tuo indirizzo Internet a chi le gestisce. Aprile solo se ti fidi.
-- Gli altri programmi sul tuo PC possono usare i servizi che hai aperto con `collega`.
-- Un dispositivo spento non sa subito che ne hai tolto un altro: lo impara quando torna in rete, e possono volerci alcuni minuti.
-- Ciò che un dispositivo ha già copiato resta suo anche dopo averlo tolto.
-
-**In alcuni paesi e in alcune reti Tor è bloccato o vietato.** Informati prima di usarlo. Questa versione non sa aggirare i blocchi.
-
-## Quanto è veloce
-Va bene per documenti, foto, siti e terminale. Non è adatto a video e grandi copie di sicurezza: aspettati circa un terzo di MB al secondo e un secondo di ritardo. Ogni tanto uno scaricamento si blocca e va ripetuto. Le misure sono in [MISURE.md](MISURE.md).
-
-La banda di Tor è donata da volontari: non sprecarla. Puoi [aiutare anche tu](https://community.torproject.org/relay/) o [fare una donazione](https://donate.torproject.org/).
-
-## Vederlo in funzione
-Una pagina locale con due dispositivi finti sullo stesso PC, collegati davvero attraverso Tor:
+**3. On the laptop**, type the code you were given:
 ```
-cargo run --release -p demo      # poi apri http://127.0.0.1:7777
+stray join --name laptop
+stray start
 ```
-Per aprirla da un altro dispositivo aggiungi porta e indirizzo di questo PC nella tua VPN: `cargo run --release -p demo -- 7777 INDIRIZZO`. Chi raggiunge quell'indirizzo può premere i pulsanti.
+The same number appears on both screens. If it matches, confirm on the home computer.
 
-## Per chi sviluppa
-La libreria è in `crates/straylight`, il comando in `crates/stray`. Scelte e limiti sono in [PROGETTO.md](PROGETTO.md).
+**4. Use a service.** If the home computer runs a site or a program on port 8080:
 ```
-nix-shell                      # oppure Rust 1.92+, pasta, tcpdump
-cargo test                     # veloce, senza Tor
+stray expose 8080              # on the home computer
+stray connect home-pc:8080     # on the laptop
+```
+Now the laptop finds it at `http://127.0.0.1:8080`. Right after an invite this can take a minute.
+
+To open it to some devices only: `stray expose 8080 --to laptop`.
+
+See who is there with `stray list`. Remove a device with `stray remove laptop`. Change the password, with the program stopped, with `stray password`.
+
+## What it protects
+- What your devices say to each other: nobody in between can read it.
+- The door: whoever you did not invite stays out, even if they learn the address.
+- Whoever you remove stays out: the other devices move to new addresses on their own, and the ones that device knew stop working.
+- Your Internet address: Straylight does not tell it to your other devices.
+
+## What it does not protect
+- **It does not make you invisible.** Whoever runs your connection can see that you use Tor.
+- **It is not for people who would be in danger if discovered.** There is research on how to trace, with time and means, someone who keeps a service running on Tor. We use the strongest defence Tor offers, but nobody can promise it is enough.
+- **It does not fix an infected device**, and it does not defend you from someone you invited.
+- **Web pages from your other devices** can reveal your Internet address to whoever runs them. Open them only if you trust that device.
+- Other programs on your computer can use the services you opened with `connect`.
+- A device that is off does not learn at once that another was removed. It finds out when it comes back, which can take a few minutes.
+- Whatever a device already copied stays with it after you remove it.
+
+**In some countries and on some networks Tor is blocked or forbidden.** Check before using it. This version cannot get around blocks.
+
+## How fast it is
+Fine for documents, photos, websites and terminals. Not for video or large backups: expect about a third of a megabyte per second and a delay of about one second. Now and then a download stalls and has to be repeated. The numbers are in [MEASUREMENTS.md](MEASUREMENTS.md).
+
+## Give something back
+Tor's bandwidth is donated, so do not waste it. If Straylight is useful to you, help the network that carries it: [run a relay](https://community.torproject.org/relay/) or [donate](https://donate.torproject.org/).
+
+## See it running
+A local page with two pretend devices on one computer, really connected through Tor:
+```
+cargo run --release -p demo      # then open http://127.0.0.1:7777
+```
+To open it from another device, add a port and this computer's address on your VPN: `cargo run --release -p demo -- 7777 ADDRESS`. Anyone who can reach that address can press the buttons.
+
+## For developers
+The library is in `crates/straylight`, the command in `crates/stray`. Choices and limits are in [DESIGN.md](DESIGN.md).
+```
+nix-shell                      # or Rust 1.92+, pasta, tcpdump
+cargo test                     # fast, without Tor
 cargo clippy --workspace --all-targets
 cargo build --release
-STRAY=target/release/stray prove/prova-tor.sh /tmp/prova    # vera, con Tor
+STRAY=target/release/stray e2e/tor-test.sh /tmp/test    # the real thing, over Tor
 ```
 
-Straylight non è un prodotto del Tor Project e non è approvato da loro.
+Straylight is not a Tor Project product and is not endorsed by the Tor Project.
 
-Licenza: MIT oppure Apache-2.0, a scelta.
+Licence: MIT or Apache-2.0, at your choice.
 
-*Il nome viene dalla villa chiusa di «Neuromante», di William Gibson.*
+*The name comes from the closed villa in William Gibson's "Neuromancer".*

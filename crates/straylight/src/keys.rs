@@ -1,4 +1,4 @@
-//! Chiavi. Solo semi casuali da 32 byte: il resto si ricava da librerie note.
+//! Keys. Only random 32-byte seeds: everything else is derived by known libraries.
 use crate::error::{Error, Result, user};
 use chacha20poly1305::XChaCha20Poly1305;
 use chacha20poly1305::aead::{Aead, KeyInit, Payload};
@@ -11,11 +11,11 @@ use zeroize::Zeroizing;
 
 pub(crate) fn random<const N: usize>() -> Zeroizing<[u8; N]> {
     let mut b = Zeroizing::new([0u8; N]);
-    getrandom::fill(b.as_mut()).expect("il sistema non fornisce numeri casuali");
+    getrandom::fill(b.as_mut()).expect("the system provides no random numbers");
     b
 }
 
-/// Un segreto da 32 byte. Non si stampa mai, nemmeno con `{:?}`.
+/// A 32-byte secret. Never printed, not even with `{:?}`.
 #[derive(Clone)]
 pub(crate) struct Seed(Zeroizing<[u8; 32]>);
 
@@ -49,7 +49,7 @@ impl Seed {
     pub fn onion_keypair(&self) -> ed25519::ExpandedKeypair {
         (&ed25519::Keypair::from_bytes(&self.0)).into()
     }
-    /// L'indirizzo .onion che corrisponde a questo segreto.
+    /// The .onion address that belongs to this secret.
     pub fn onion(&self) -> String {
         use safelog::DisplayRedacted;
         let id = tor_hscrypto::pk::HsIdKey::from(*self.onion_keypair().public()).id();
@@ -67,10 +67,10 @@ impl<'de> Deserialize<'de> for Seed {
     }
 }
 
-/// Una chiave pubblica da 32 byte.
+/// A 32-byte public key.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Key(pub(crate) [u8; 32]);
-/// Identita' di un dispositivo: la sua chiave pubblica.
+/// A device's identity: its public key.
 pub type DeviceId = Key;
 
 impl std::fmt::Display for Key {
@@ -90,15 +90,15 @@ impl Serialize for Key {
 }
 impl<'de> Deserialize<'de> for Key {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        // l'errore non deve contenere il testo: qui passano anche i segreti
-        let bad = || serde::de::Error::custom("chiave non valida");
+        // the error must not contain the text: secrets pass through here too
+        let bad = || serde::de::Error::custom("invalid key");
         let s = Zeroizing::new(String::deserialize(d)?);
         let v = BASE32_NOPAD.decode(s.as_bytes()).map_err(|_| bad())?;
         Ok(Key(v.try_into().map_err(|_| bad())?))
     }
 }
 
-/// Testo firmato. Si firma il testo esatto, preceduto dallo scopo della firma.
+/// Signed text. The exact text is signed, prefixed by the purpose of the signature.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Signed {
     pub body: String,
@@ -116,7 +116,7 @@ impl Signed {
         }
     }
     pub fn verify(&self, by: &Key, purpose: &str) -> Result<&str> {
-        let bad = Error::Security("firma non valida");
+        let bad = Error::Security("invalid signature");
         let Ok(sig) = BASE32_NOPAD.decode(self.sig.as_bytes()) else {
             return Err(bad);
         };
@@ -133,16 +133,16 @@ impl Signed {
     }
 }
 
-/// Le chiavi di questo dispositivo, valide per una sola rete.
+/// This device's keys, valid for one network only.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct DeviceKeys {
-    /// identita' nel canale cifrato
+    /// identity in the encrypted channel
     pub device: Seed,
-    /// autorizzazione Tor a scoprire gli altri dispositivi
+    /// Tor authorisation to discover the other devices
     pub discovery: Seed,
-    /// firma l'indirizzo di questo dispositivo
+    /// signs this device's address
     pub sign: Seed,
-    /// solo sul dispositivo del proprietario
+    /// only on the owner's device
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub owner: Option<OwnerKey>,
 }
@@ -157,28 +157,28 @@ impl DeviceKeys {
     }
 }
 
-/// La chiave del proprietario su disco: in chiaro, o chiusa da una password.
+/// The owner key on disk: in the clear, or locked by a password.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(untagged)]
 pub(crate) enum OwnerKey {
     Open(Seed),
-    /// Argon2id ricava la chiave dalla password, XChaCha20-Poly1305 chiude il segreto
+    /// Argon2id derives the key from the password, XChaCha20-Poly1305 seals the secret
     Locked {
         salt: String,
         nonce: String,
         data: String,
     },
 }
-const LOCK_PURPOSE: &[u8] = b"straylight/1/chiave-proprietario";
+const LOCK_PURPOSE: &[u8] = b"straylight/1/owner-key";
 const MIN_PASSWORD: usize = 8;
 
 fn from_password(password: &str, salt: &[u8]) -> Result<XChaCha20Poly1305> {
-    // 64 MiB e 3 giri: RFC 9106, seconda scelta raccomandata
-    let p = argon2::Params::new(64 * 1024, 3, 4, Some(32)).expect("parametri fissi e validi");
+    // 64 MiB and 3 passes: RFC 9106, second recommended option
+    let p = argon2::Params::new(64 * 1024, 3, 4, Some(32)).expect("fixed, valid parameters");
     let mut k = Zeroizing::new([0u8; 32]);
     argon2::Argon2::new(argon2::Algorithm::Argon2id, argon2::Version::V0x13, p)
         .hash_password_into(password.as_bytes(), salt, k.as_mut())
-        .map_err(|_| Error::Security("password non utilizzabile"))?;
+        .map_err(|_| Error::Security("unusable password"))?;
     Ok(XChaCha20Poly1305::new((&*k).into()))
 }
 impl OwnerKey {
@@ -188,7 +188,7 @@ impl OwnerKey {
         };
         if password.chars().count() < MIN_PASSWORD {
             return user(format!(
-                "la password è troppo corta: servono almeno {MIN_PASSWORD} caratteri"
+                "the password is too short: use at least {MIN_PASSWORD} characters"
             ));
         }
         let (salt, nonce) = (random::<16>(), random::<24>());
@@ -198,21 +198,21 @@ impl OwnerKey {
         };
         let data = from_password(password, &*salt)?
             .encrypt((&*nonce).into(), text)
-            .map_err(|_| Error::Security("chiave non cifrata"))?;
+            .map_err(|_| Error::Security("key not encrypted"))?;
         Ok(Self::Locked {
             salt: BASE32_NOPAD.encode(&*salt),
             nonce: BASE32_NOPAD.encode(&*nonce),
             data: BASE32_NOPAD.encode(&data),
         })
     }
-    /// Lento apposta (circa un decimo di secondo): frena chi prova molte password.
+    /// Slow on purpose (about a tenth of a second): it slows down password guessing.
     pub fn open(&self, password: Option<&str>) -> Result<Seed> {
         let (salt, nonce, data) = match self {
             Self::Open(s) => return Ok(s.clone()),
             Self::Locked { salt, nonce, data } => (salt, nonce, data),
         };
         let password = password.ok_or(Error::PasswordNeeded)?;
-        let bad = || Error::Security("chiave del proprietario rovinata");
+        let bad = || Error::Security("damaged owner key");
         let raw = |s: &str| BASE32_NOPAD.decode(s.as_bytes()).map_err(|_| bad());
         let nonce: [u8; 24] = raw(nonce)?.try_into().map_err(|_| bad())?;
         let data = raw(data)?;
@@ -221,7 +221,7 @@ impl OwnerKey {
             aad: LOCK_PURPOSE,
         };
         let Ok(seed) = from_password(password, &raw(salt)?)?.decrypt((&nonce).into(), text) else {
-            return user("password sbagliata");
+            return user("wrong password");
         };
         let seed = Zeroizing::new(seed);
         Ok(Seed::from_bytes(
@@ -230,7 +230,7 @@ impl OwnerKey {
     }
 }
 
-/// Codice da copiare a mano: gruppi di 5 lettere, con controllo degli errori di battitura.
+/// A code to copy by hand: groups of 5 letters, with typo detection.
 pub(crate) fn to_code(secret: &[u8]) -> Zeroizing<String> {
     let mut v = Zeroizing::new(secret.to_vec());
     v.extend_from_slice(&Sha256::digest(secret)[..2]);
@@ -256,7 +256,7 @@ pub(crate) fn from_code<const N: usize>(code: &str) -> Result<Zeroizing<[u8; N]>
         out.copy_from_slice(&v[..N]);
         return Ok(out);
     }
-    user("il codice non è completo o contiene un errore: ricontrollalo")
+    user("the code is incomplete or has a typo: check it again")
 }
 
 #[cfg(test)]
@@ -278,30 +278,30 @@ mod tests {
         assert!(from_code::<16>(&wrong).is_err());
         assert!(from_code::<16>(&code[..code.len() - 1]).is_err());
         assert!(from_code::<16>("").is_err());
-        assert!(from_code::<16>("città!").is_err());
+        assert!(from_code::<16>("naïve!").is_err());
     }
     #[test]
     fn secrets_are_not_printable() {
         let k = DeviceKeys::generate();
         let shown = format!("{k:?}");
         assert!(!shown.contains(&BASE32_NOPAD.encode(k.device.bytes())));
-        let err = serde_json::from_str::<Seed>("\"SEGRETOSEGRETO\"")
+        let err = serde_json::from_str::<Seed>("\"SECRETASECRETA\"")
             .unwrap_err()
             .to_string();
-        assert!(!err.contains("SEGRETO"));
+        assert!(!err.contains("SECRETA"));
     }
     #[test]
     fn owner_key_needs_the_password() {
         let s = Seed::generate();
-        let k = OwnerKey::new(&s, Some("cavallo giallo")).unwrap();
+        let k = OwnerKey::new(&s, Some("yellow horse")).unwrap();
         let json = serde_json::to_string(&k).unwrap();
         assert!(!json.contains(&BASE32_NOPAD.encode(s.bytes())));
         let k: OwnerKey = serde_json::from_str(&json).unwrap();
-        assert_eq!(k.open(Some("cavallo giallo")).unwrap().bytes(), s.bytes());
+        assert_eq!(k.open(Some("yellow horse")).unwrap().bytes(), s.bytes());
         assert!(matches!(k.open(None), Err(Error::PasswordNeeded)));
-        assert!(k.open(Some("cavallo gialla")).is_err());
-        assert!(OwnerKey::new(&s, Some("corta")).is_err());
-        // senza password resta leggibile
+        assert!(k.open(Some("yellow house")).is_err());
+        assert!(OwnerKey::new(&s, Some("short")).is_err());
+        // without a password it stays readable
         let json = serde_json::to_string(&OwnerKey::new(&s, None).unwrap()).unwrap();
         let k: OwnerKey = serde_json::from_str(&json).unwrap();
         assert_eq!(k.open(None).unwrap().bytes(), s.bytes());
@@ -309,16 +309,16 @@ mod tests {
     #[test]
     fn signatures_bind_purpose_and_text() {
         let (a, b) = (Seed::generate(), Seed::generate());
-        let s = Signed::new(&a, "uno", "testo".into());
-        assert_eq!(s.verify(&a.sign_public(), "uno").unwrap(), "testo");
-        assert!(s.verify(&a.sign_public(), "due").is_err());
-        assert!(s.verify(&b.sign_public(), "uno").is_err());
+        let s = Signed::new(&a, "one", "text".into());
+        assert_eq!(s.verify(&a.sign_public(), "one").unwrap(), "text");
+        assert!(s.verify(&a.sign_public(), "two").is_err());
+        assert!(s.verify(&b.sign_public(), "one").is_err());
         assert!(
             Signed {
-                body: "altro".into(),
+                body: "other".into(),
                 ..s
             }
-            .verify(&a.sign_public(), "uno")
+            .verify(&a.sign_public(), "one")
             .is_err()
         );
     }

@@ -1,4 +1,4 @@
-//! Un dispositivo in funzione: elenco, collegamenti, servizi esposti.
+//! A running device: list, links, exposed services.
 use crate::address::{Address, Mine, News, Signatures};
 use crate::channel::{self, BoxIo, InviteChannel};
 use crate::error::{Error, Result, user};
@@ -20,42 +20,42 @@ use tokio::sync::{Mutex as AsyncMutex, Semaphore, mpsc, watch};
 use tokio::time::{Instant, sleep, timeout};
 use tokio_util::sync::{CancellationToken, DropGuard};
 
-const KEYS: &str = "chiavi.json";
-const ROSTER: &str = "elenco.json";
-const SETTINGS: &str = "impostazioni.json";
-const MINE: &str = "indirizzo.json";
-const BOOK: &str = "indirizzi.json";
+const KEYS: &str = "keys.json";
+const ROSTER: &str = "devices.json";
+const SETTINGS: &str = "settings.json";
+const MINE: &str = "address.json";
+const BOOK: &str = "addresses.json";
 
 const DIAL_TIME: Duration = Duration::from_secs(75);
-/// Per entrare e' meglio riprovare presto che restare appesi a un percorso guasto.
+/// When joining, retrying soon beats hanging on a broken path.
 const INVITE_DIAL_TIME: Duration = Duration::from_secs(25);
 const REPLY_TIME: Duration = Duration::from_secs(30);
-/// Al ritorno si chiede agli altri se l'elenco e' cambiato, al massimo per questo tempo.
+/// After a restart we ask the others whether the list changed, at most for this long.
 const GATE_TIME: Duration = Duration::from_secs(if cfg!(test) { 3 } else { 90 });
-/// secondi entro cui un elenco confermato dal proprietario vale come appena letto
+/// seconds during which a list confirmed by the owner counts as just read
 const JUST_CONFIRMED: u64 = if cfg!(test) { 0 } else { 120 };
 const SYNC_EVERY: Duration = Duration::from_secs(30 * 60);
 const RETRY_MIN: Duration = Duration::from_millis(if cfg!(test) { 200 } else { 5000 });
-/// Chi torna dopo che tutti hanno cambiato indirizzo aspetta di essere chiamato:
-/// questa e' l'attesa peggiore.
+/// Whoever comes back after everybody moved has to wait to be called:
+/// this is the longest wait.
 const RETRY_MAX: Duration = Duration::from_secs(5 * 60);
-/// Raccoglie piu' indirizzi nuovi in un solo giro di avvisi.
+/// Gathers several new addresses into one round of updates.
 const GATHER: Duration = Duration::from_millis(if cfg!(test) { 10 } else { 1000 });
 const PING_EVERY: Duration = Duration::from_secs(45);
 const IDLE: Duration = Duration::from_secs(180);
 
-/// Un servizio di un altro dispositivo, aperto su 127.0.0.1.
+/// A service on another device, opened on 127.0.0.1.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Forward {
     pub device: String,
     pub port: u16,
     pub local: u16,
 }
-/// Un servizio di questo dispositivo, aperto agli altri.
+/// A service on this device, open to the others.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Exposure {
     pub port: u16,
-    /// i dispositivi che possono usarlo; `None`: tutti quelli della rete
+    /// the devices that may use it; `None`: every device in the network
     pub only: Option<Vec<String>>,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -65,25 +65,25 @@ pub struct DeviceStatus {
     pub owner: bool,
     pub connected: bool,
 }
-/// Lo stato da mostrare alle persone.
+/// The state to show to people.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct NetworkStatus {
     pub network: String,
     pub mode: String,
-    /// la strada in uso; in Solo Tor e' sempre Tor
+    /// the path in use; in Tor only mode it is always Tor
     pub path: String,
     pub tor_ready: bool,
     pub tor: String,
     pub list_version: u64,
     pub list_issued: u64,
-    /// ultima volta in cui il proprietario ha confermato l'elenco
+    /// last time the owner confirmed the list
     pub list_confirmed: u64,
     pub devices: Vec<DeviceStatus>,
     pub exposed: Vec<Exposure>,
     pub forwards: Vec<Forward>,
 }
 
-/// Identita' e non nomi: un dispositivo nuovo con un nome gia' usato non eredita permessi.
+/// Identities, not names: a new device reusing a name does not inherit permissions.
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 struct Service {
     port: u16,
@@ -118,7 +118,7 @@ enum Reply {
     Denied(String),
 }
 
-/// chi puo' scoprire l'indirizzo, e l'interruttore per spegnerlo
+/// who can discover the address, and the switch that turns it off
 type Listening = (watch::Sender<Vec<crate::keys::Key>>, DropGuard);
 
 struct Inner {
@@ -129,29 +129,29 @@ struct Inner {
     roster: watch::Sender<Arc<Roster>>,
     settings: Mutex<Settings>,
     links: Mutex<Vec<Arc<Link>>>,
-    /// avvisa quando arriva un collegamento, da qualunque parte sia partito
+    /// fires when a link comes up, whichever side started it
     arrived: watch::Sender<()>,
     dialing: Mutex<HashMap<DeviceId, Arc<AsyncMutex<()>>>>,
-    /// indirizzi conosciuti, compreso il nostro
+    /// known addresses, ours included
     book: Mutex<BTreeMap<DeviceId, Address>>,
     mine: Mutex<Mine>,
-    /// cresce a ogni novita' da raccontare; accanto, la versione dell'elenco
+    /// grows with every piece of news to tell; next to it, the list version
     news: watch::Sender<(u64, (u64, u64))>,
-    /// fino a quale novita' ciascun dispositivo e' aggiornato
+    /// how far each device has caught up with the news
     acked: Mutex<HashMap<DeviceId, u64>>,
-    /// quale nostro indirizzo conosce ciascun dispositivo
+    /// which of our addresses each device knows
     knows_me: Mutex<HashMap<DeviceId, u64>>,
-    /// vero quando l'elenco e' stato ricontrollato dopo l'avvio
+    /// true once the list has been rechecked after starting
     fresh: watch::Sender<bool>,
-    /// un ascolto per ogni nostro indirizzo ancora valido
+    /// one listener for each of our addresses that is still valid
     listeners: Mutex<HashMap<String, Listening>>,
     forwards: Mutex<HashMap<u16, DropGuard>>,
-    /// serializza le modifiche all'elenco e agli indirizzi
+    /// serialises changes to the list and to the addresses
     updating: AsyncMutex<()>,
     stop: CancellationToken,
 }
 
-/// Un dispositivo della rete privata, in funzione.
+/// A running device of the private network.
 #[derive(Clone)]
 pub struct Node(Arc<Inner>);
 
@@ -166,7 +166,7 @@ fn describe(name: &str, k: &DeviceKeys) -> Device {
         sign: k.sign.sign_public(),
     }
 }
-/// Tutto cio' che sta su disco.
+/// Everything that lives on disk.
 struct Saved {
     keys: DeviceKeys,
     roster: Roster,
@@ -185,7 +185,7 @@ fn save_network(
     store.save(ROSTER, &roster.signed)?;
     store.save(MINE, mine)?;
     store.save(BOOK, book)?;
-    // per ultimo: la sua presenza significa "questa cartella ha una rete"
+    // last on purpose: its presence means "this folder has a network"
     store.save(
         SETTINGS,
         &Settings {
@@ -197,9 +197,9 @@ fn save_network(
 }
 fn load_network(store: &Store) -> Result<Saved> {
     let Some(settings) = store.load::<Settings>(SETTINGS)? else {
-        return user("qui non c'è ancora una rete: usa «stray crea» oppure «stray entra»");
+        return user("there is no network here yet: use `stray create` or `stray join`");
     };
-    let missing = || Error::User("mancano dei file della rete in questa cartella".into());
+    let missing = || Error::User("some of the network's files are missing from this folder".into());
     let keys = store.load::<DeviceKeys>(KEYS)?.ok_or_else(missing)?;
     let roster = store.load::<SignedRoster>(ROSTER)?.ok_or_else(missing)?;
     let roster = roster.verify(Some(&settings.network))?;
@@ -221,16 +221,16 @@ fn load_network(store: &Store) -> Result<Saved> {
 }
 fn must_be_empty(store: &Store) -> Result<()> {
     match store.load::<Settings>(SETTINGS)? {
-        Some(_) => user(
-            "questo dispositivo fa già parte di una rete: per un'altra usa una cartella diversa",
-        ),
+        Some(_) => {
+            user("this device already belongs to a network: use a different folder for another one")
+        }
         None => Ok(()),
     }
 }
 
 impl Node {
-    /// Crea una rete. Restituisce la chiave di recupero, da mostrare una volta sola.
-    /// Con `password`, inviti e rimozioni la chiederanno ogni volta.
+    /// Creates a network. Returns the recovery key, to be shown only once.
+    /// With a `password`, every invite and removal will ask for it.
     pub fn create(
         dir: &Path,
         network: &str,
@@ -252,8 +252,8 @@ impl Node {
         Ok(to_code(recovery.bytes()).to_string())
     }
 
-    /// Entra in una rete con un invito. `show` riceve il numero di controllo.
-    /// Restituisce il nome della rete.
+    /// Joins a network with an invite. `show` receives the check number.
+    /// Returns the name of the network.
     pub async fn join(
         dir: &Path,
         code: &str,
@@ -283,18 +283,18 @@ impl Node {
             let attempt = async {
                 let io = timeout(INVITE_DIAL_TIME, net.connect(&onion, &secret.discovery()))
                     .await
-                    .map_err(|_| Error::Timeout("invito"))??;
+                    .map_err(|_| Error::Timeout("invite"))??;
                 channel::invite(io, &keys.device, secret.psk().bytes(), true).await
             };
             match attempt.await {
                 Ok(c) => break c,
                 Err(e) if Instant::now() > deadline => {
-                    tracing::debug!("invito: {e}");
+                    tracing::debug!("invite: {e}");
                     return user(
-                        "non riesco a raggiungere chi ti ha invitato: il codice può essere scaduto o già usato",
+                        "cannot reach whoever invited you: the code may have expired or been used already",
                     );
                 }
-                Err(e) => tracing::info!("invito, riprovo: {e}"),
+                Err(e) => tracing::info!("invite, retrying: {e}"),
             }
             sleep(Duration::from_secs(if cfg!(test) { 0 } else { 3 })).await;
         };
@@ -311,14 +311,14 @@ impl Node {
         show(&number);
         let verdict = timeout(invite::VALID_FOR, channel::receive(&mut c.io))
             .await
-            .map_err(|_| Error::Timeout("nessuna risposta dal proprietario"))?;
+            .map_err(|_| Error::Timeout("no answer from the owner"))?;
         net.forget(&onion);
         match verdict {
             Ok(Verdict::Welcome(n)) => {
                 let r = n.roster.verify(None)?;
                 if r.device(&me.id) != Some(&me) || r.owner_device != c.peer {
                     return Err(Error::Security(
-                        "l'elenco ricevuto non corrisponde all'invito",
+                        "the list received does not match the invite",
                     ));
                 }
                 let mut book = n.addresses;
@@ -326,23 +326,22 @@ impl Node {
                     r.device(id)
                         .is_some_and(|d| Address::check(s.clone(), &d.sign).is_ok())
                 });
-                // l'indirizzo e' nato adesso: nessun escluso puo' conoscerlo
+                // this address was born just now: no removed device can know it
                 save_network(store, &keys, &r, &mine.since(r.stamp()), &book)?;
                 channel::send(&mut c.io, &Joined).await?;
-                // lascia partire la conferma prima di chiudere
+                // let the confirmation leave before closing
                 let _ = timeout(REPLY_TIME, channel::receive::<_, Joined>(&mut c.io)).await;
                 Ok(r.network_name)
             }
-            Ok(Verdict::Refused(why)) => user(format!(
-                "il proprietario non ha accettato: {}",
-                why.escape_debug()
-            )),
-            Err(_) => user("l'invito è stato interrotto: chiedi un codice nuovo"),
+            Ok(Verdict::Refused(why)) => {
+                user(format!("the owner did not accept: {}", why.escape_debug()))
+            }
+            Err(_) => user("the invite was interrupted: ask for a new code"),
         }
     }
 
-    /// Rende questo dispositivo il nuovo proprietario, con la chiave di recupero.
-    /// Vale anche per chi ha dimenticato la password del proprietario.
+    /// Makes this device the new owner, using the recovery key.
+    /// Also the way out for a forgotten owner password.
     pub fn recover(dir: &Path, code: &str, password: Option<&str>) -> Result<()> {
         let recovery = Seed::from_bytes(*from_code::<32>(code)?);
         let store = Store::open(dir)?;
@@ -355,18 +354,18 @@ impl Node {
         store.save(KEYS, &keys)?;
         store.save(ROSTER, &next.signed)
     }
-    /// Mette, cambia o toglie la password del proprietario. A dispositivo fermo.
+    /// Sets, changes or removes the owner password. The device must be stopped.
     pub fn set_password(dir: &Path, old: Option<&str>, new: Option<&str>) -> Result<()> {
         let store = Store::open(dir)?;
         let mut keys = load_network(&store)?.keys;
         let Some(owner) = &keys.owner else {
-            return user("solo il dispositivo del proprietario può farlo");
+            return user("only the owner's device can do this");
         };
         keys.owner = Some(OwnerKey::new(&owner.open(old)?, new)?);
         store.save(KEYS, &keys)
     }
 
-    /// Mette in funzione il dispositivo. Tor si collega in sottofondo.
+    /// Starts the device. Tor connects in the background.
     pub async fn start(dir: &Path) -> Result<Self> {
         let store = Store::open(dir)?;
         load_network(&store)?;
@@ -383,15 +382,15 @@ impl Node {
         } = load_network(&store)?;
         let me = keys.device.x25519_public();
         if roster.device(&me).is_none() {
-            return user("questo dispositivo non è più registrato nella rete");
+            return user("this device is no longer registered in the network");
         }
         let saved = settings.forwards.clone();
         let node = Self(Arc::new(Inner {
             store,
             me,
             transport,
-            // il proprietario decide l'elenco: non deve chiederlo a nessuno.
-            // Chi l'ha appena ricevuto da lui non deve richiederlo.
+            // the owner decides the list and need not ask anyone. Whoever just
+            // received it from the owner need not ask again.
             fresh: watch::Sender::new(
                 roster.owner_device == me
                     || now() < settings.confirmed.saturating_add(JUST_CONFIRMED),
@@ -412,19 +411,19 @@ impl Node {
             updating: AsyncMutex::default(),
             stop: CancellationToken::new(),
         }));
-        // se ci si era fermati proprio durante una rimozione
+        // in case we stopped right in the middle of a removal
         node.renew_if_cut()?;
         node.refresh_listeners()?;
         node.spawn(node.clone().keep_in_sync());
         node.spawn(node.clone().keep_links());
         for f in saved {
             if let Err(e) = node.start_forward(&f).await {
-                tracing::warn!("porta locale {}: {e}", f.local);
+                tracing::warn!("local port {}: {e}", f.local);
             }
         }
         Ok(node)
     }
-    /// Spegne tutto. Dopo, la cartella puo' essere riusata.
+    /// Shuts everything down. The folder can be reused afterwards.
     pub async fn shutdown(self) {
         self.0.stop.cancel();
         for l in lock(&self.0.links).drain(..) {
@@ -432,7 +431,7 @@ impl Node {
         }
         lock(&self.0.listeners).clear();
         lock(&self.0.forwards).clear();
-        // le attivita' in sottofondo lasciano la cartella appena si fermano
+        // background tasks let go of the folder as soon as they stop
         for _ in 0..100 {
             if Arc::strong_count(&self.0) == 1 {
                 break;
@@ -447,7 +446,7 @@ impl Node {
         self.0.roster.borrow().clone()
     }
 
-    // ---------- cose che una persona chiede ----------
+    // ---------- things a person asks for ----------
 
     pub fn status(&self) -> NetworkStatus {
         let (r, s) = (self.roster(), lock(&self.0.settings).clone());
@@ -456,7 +455,7 @@ impl Node {
         NetworkStatus {
             network: r.network_name.clone(),
             mode: match r.mode {
-                Mode::TorOnly => "Solo Tor".into(),
+                Mode::TorOnly => "Tor only".into(),
             },
             path: "Tor".into(),
             tor_ready,
@@ -489,17 +488,17 @@ impl Node {
             forwards: s.forwards,
         }
     }
-    /// Crea un invito: vale una volta e scade in dieci minuti.
-    /// Senza la password, se serve, risponde [`Error::PasswordNeeded`].
+    /// Creates an invite: it works once and expires in ten minutes.
+    /// If a password is needed and missing, returns [`Error::PasswordNeeded`].
     pub async fn invite(&self, password: Option<&str>) -> Result<Invitation> {
         let owner = self.owner_key(password).await?;
         if self.roster().devices.len() >= MAX_DEVICES {
             return user(format!(
-                "la rete ha già {MAX_DEVICES} dispositivi, il massimo"
+                "the network already has {MAX_DEVICES} devices, the maximum"
             ));
         }
         let secret = Secret::generate();
-        let label = format!("invito-{}", &secret.onion().onion()[..12]);
+        let label = format!("invite-{}", &secret.onion().onion()[..12]);
         let listener = self.0.transport.listen(
             &label,
             &secret.onion(),
@@ -513,45 +512,45 @@ impl Node {
             listener,
         })
     }
-    /// Toglie un dispositivo e chiude subito i suoi collegamenti.
-    /// Tutti gli altri cambiano indirizzo: quelli che conosceva non gli servono piu'.
+    /// Removes a device and closes its links at once.
+    /// All the others change address: the ones it knew become useless.
     pub async fn remove(&self, name: &str, password: Option<&str>) -> Result<()> {
         let owner = self.owner_key(password).await?;
         let _guard = self.0.updating.lock().await;
         let r = self.roster();
         let d = r.named(name)?;
         if d.id == r.owner_device {
-            return user("il dispositivo del proprietario non si può togliere");
+            return user("the owner's device cannot be removed");
         }
         let rest = r.devices.iter().filter(|x| x.id != d.id).cloned().collect();
         self.install(r.next(rest, &owner)?)
     }
-    /// Rende raggiungibile da tutti gli altri dispositivi un servizio di questo PC.
+    /// Makes a service on this computer reachable from every other device.
     pub fn expose(&self, port: u16) -> Result<()> {
         self.set_service(port, None)
     }
-    /// Come [`Node::expose`], ma solo per i dispositivi indicati. Sostituisce
-    /// la scelta precedente per quella porta.
+    /// Like [`Node::expose`], but only for the given devices. Replaces the
+    /// previous choice for that port.
     pub fn expose_to(&self, port: u16, devices: &[String]) -> Result<()> {
         let r = self.roster();
         let mut only = vec![];
         for name in devices {
             let id = r.named(name)?.id;
             if id == self.0.me {
-                return user("questo è il dispositivo su cui sei già");
+                return user("this is the device you are already on");
             }
             if !only.contains(&id) {
                 only.push(id);
             }
         }
         if only.is_empty() {
-            return user("indica almeno un dispositivo");
+            return user("name at least one device");
         }
         self.set_service(port, Some(only))
     }
     fn set_service(&self, port: u16, only: Option<Vec<DeviceId>>) -> Result<()> {
         if port == 0 {
-            return user("la porta 0 non è valida");
+            return user("port 0 is not valid");
         }
         let new = Service { port, only };
         let mut before = None;
@@ -572,23 +571,23 @@ impl Node {
             .iter()
             .any(|e| e.port == port)
         {
-            return user(format!("la porta {port} non era esposta"));
+            return user(format!("port {port} was not exposed"));
         }
         self.settings(|s| s.exposed.retain(|e| e.port != port))?;
         self.close_links(|_| true);
         Ok(())
     }
-    /// I canali gia' aperti non devono sopravvivere a un permesso tolto.
+    /// Streams that are already open must not outlive a revoked permission.
     fn close_links(&self, whose: impl Fn(&DeviceId) -> bool) {
         for l in lock(&self.0.links).iter().filter(|l| whose(&l.peer)) {
             l.close();
         }
     }
-    /// Apre su 127.0.0.1 il servizio di un altro dispositivo. Senza `local`
-    /// prova la stessa porta e, se e' occupata, ne sceglie una libera.
+    /// Opens another device's service on 127.0.0.1. Without `local` it tries the
+    /// same port and, if that is taken, picks a free one.
     pub async fn connect(&self, device: &str, port: u16, local: Option<u16>) -> Result<Forward> {
         if self.roster().named(device)?.id == self.0.me {
-            return user("questo è il dispositivo su cui sei già");
+            return user("this is the device you are already on");
         }
         if let Some(f) = lock(&self.0.settings)
             .forwards
@@ -611,7 +610,7 @@ impl Node {
                 })
                 .await?
             }
-            Err(e) => return user(format!("non posso usare la porta locale {}: {e}", f.local)),
+            Err(e) => return user(format!("cannot use local port {}: {e}", f.local)),
         };
         self.settings(|s| s.forwards.push(f.clone()))?;
         Ok(f)
@@ -631,10 +630,10 @@ impl Node {
         if found {
             Ok(())
         } else {
-            user(format!("non c'era nessun collegamento a {device}:{port}"))
+            user(format!("there was no connection to {device}:{port}"))
         }
     }
-    /// Per i programmi: apre un canale verso un servizio, senza porte locali.
+    /// For programs: opens a stream to a service, without local ports.
     pub async fn open(&self, device: &str, port: u16) -> Result<Stream> {
         self.wait_fresh().await;
         let id = self.roster().named(device)?.id;
@@ -642,24 +641,24 @@ impl Node {
         match reply {
             Reply::Ok => Ok(s),
             Reply::Denied(why) => user(format!("{device}: {}", why.escape_debug())),
-            Reply::News(_) => Err(Error::Security("risposta inattesa")),
+            Reply::News(_) => Err(Error::Security("unexpected answer")),
         }
     }
 
-    // ---------- elenco ----------
+    // ---------- device list ----------
 
-    /// La chiave del proprietario, in memoria solo per l'operazione richiesta.
+    /// The owner key, in memory only for the requested operation.
     async fn owner_key(&self, password: Option<&str>) -> Result<Seed> {
         match &self.0.keys.owner {
             Some(k) if self.roster().owner_device == self.0.me => {
                 let k = k.clone();
                 let p = password.map(|p| zeroize::Zeroizing::new(p.to_owned()));
-                // aprire la chiave tiene occupato un processore: non qui
+                // opening the key keeps a CPU busy: not on this thread
                 tokio::task::spawn_blocking(move || k.open(p.as_ref().map(|p| p.as_str())))
                     .await
                     .map_err(|_| Error::Closed)?
             }
-            _ => user("solo il dispositivo del proprietario può farlo"),
+            _ => user("only the owner's device can do this"),
         }
     }
     fn settings(&self, change: impl FnOnce(&mut Settings)) -> Result<()> {
@@ -679,8 +678,8 @@ impl Node {
         self.install(r.next(all, owner)?)?;
         self.learn([(id, address)].into())
     }
-    /// Cio' che sappiamo. Prima gli indirizzi e poi l'elenco: cosi' nessuno riceve
-    /// indirizzi nuovi insieme a un elenco che contiene ancora l'escluso.
+    /// What we know. Addresses first, then the list: that way nobody gets new
+    /// addresses together with a list that still contains the removed device.
     fn news(&self) -> News {
         let addresses = lock(&self.0.book)
             .iter()
@@ -691,7 +690,7 @@ impl Node {
             roster: self.roster().signed.clone(),
         }
     }
-    /// Novita' da un altro dispositivo: valgono solo se firmate e piu' recenti.
+    /// News from another device: accepted only if signed and more recent.
     async fn offer(&self, from: &DeviceId, n: News) -> Result<()> {
         let _guard = self.0.updating.lock().await;
         let mine = self.roster();
@@ -710,13 +709,13 @@ impl Node {
         self.learn(n.addresses)?;
         self.tidy_addresses()
     }
-    /// Segna che c'e' qualcosa di nuovo da raccontare agli altri.
+    /// Notes that there is something new to tell the others.
     fn changed(&self) {
         let stamp = self.roster().stamp();
         self.0.news.send_modify(|n| *n = (n.0 + 1, stamp));
     }
 
-    // ---------- indirizzi ----------
+    // ---------- addresses ----------
 
     fn learn(&self, addresses: Signatures) -> Result<()> {
         let r = self.roster();
@@ -728,19 +727,19 @@ impl Node {
                 continue;
             }
             let Ok(a) = Address::check(s, &d.sign) else {
-                tracing::warn!("indirizzo non valido per «{}»: ignorato", d.name);
+                tracing::warn!("invalid address for {}: ignored", d.name);
                 continue;
             };
             if known.as_ref().is_some_and(|k| {
-                // a parita' di numero, solo il titolare puo' decidere
+                // with equal numbers, only the address holder can decide
                 k.seq > a.seq || (k.seq == a.seq && id != self.0.me)
             }) {
                 continue;
             }
             changed = true;
             if id == self.0.me {
-                // gli altri ricordano un nostro indirizzo che qui non c'e' piu',
-                // per esempio dopo il ripristino di una vecchia copia
+                // the others remember an address of ours that is gone here,
+                // for instance after restoring an old backup
                 let mine = lock(&self.0.mine).after(a.seq);
                 self.set_mine(mine)?;
                 continue;
@@ -761,23 +760,23 @@ impl Node {
     }
     fn set_mine(&self, m: Mine) -> Result<()> {
         let a = m.signed(&self.0.keys.sign)?;
-        // su disco prima di dirlo in giro: dopo un riavvio bisogna ancora rispondere li'
+        // on disk before telling anyone: after a restart we must still answer there
         self.0.store.save(MINE, &m)?;
         *lock(&self.0.mine) = m;
         lock(&self.0.book).insert(self.0.me, a);
         self.refresh_listeners()
     }
-    /// Se dall'ultima volta qualcuno e' stato tolto, serve un indirizzo che non conosce.
+    /// If somebody was removed since last time, we need an address they do not know.
     fn renew_if_cut(&self) -> Result<()> {
         let r = self.roster();
         let mine = lock(&self.0.mine).clone();
         if r.device(&self.0.me).is_some() && mine.is_older_than(r.cut) {
             self.set_mine(mine.renewed(r.stamp()))?;
-            tracing::info!("indirizzo cambiato");
+            tracing::info!("address changed");
         }
         Ok(())
     }
-    /// Spegne i vecchi indirizzi quando nessuno ne ha piu' bisogno.
+    /// Turns off old addresses once nobody needs them.
     fn tidy_addresses(&self) -> Result<()> {
         let mine = lock(&self.0.mine).clone();
         let everyone = {
@@ -791,20 +790,16 @@ impl Node {
             None => Ok(()),
         }
     }
-    /// Mette in vigore un elenco. Chi non c'e' piu' perde subito i collegamenti.
+    /// Puts a list into force. Whoever is no longer on it loses their links at once.
     fn install(&self, r: Roster) -> Result<()> {
-        // prima la sicurezza, poi il disco: un disco pieno non deve salvare l'escluso
+        // security first, disk second: a full disk must not save the removed device
         let r = Arc::new(r);
         self.0.roster.send_replace(r.clone());
         self.close_links(|id| r.device(id).is_none());
         lock(&self.0.book).retain(|id, _| r.device(id).is_some());
         let result = self.after_install(&r);
         self.changed();
-        tracing::info!(
-            "elenco versione {}: {} dispositivi",
-            r.version,
-            r.devices.len()
-        );
+        tracing::info!("list version {}: {} devices", r.version, r.devices.len());
         result
     }
     fn after_install(&self, r: &Roster) -> Result<()> {
@@ -818,7 +813,7 @@ impl Node {
                 }
                 keep
             });
-            // un servizio aperto solo all'escluso si chiude: non diventa di tutti
+            // a service open only to the removed device closes: it does not open to all
             s.exposed.retain_mut(|e| {
                 e.only.as_mut().is_none_or(|o| {
                     o.retain(|id| r.device(id).is_some());
@@ -829,7 +824,7 @@ impl Node {
         self.renew_if_cut()?;
         self.save_book()
     }
-    /// Solo i dispositivi dell'elenco possono scoprire i nostri indirizzi.
+    /// Only the devices on the list can discover our addresses.
     fn refresh_listeners(&self) -> Result<()> {
         let r = self.roster();
         let allowed: Vec<_> = r
@@ -852,7 +847,7 @@ impl Node {
                 tx.send_if_modified(|a| (*a != allowed).then(|| *a = allowed.clone()).is_some());
                 continue;
             }
-            // Tor vuole un nome per ogni indirizzo: uno che non lo riveli nei registri
+            // Tor wants a name for each address: one that does not reveal it in the logs
             let hash = data_encoding::HEXLOWER.encode(&Sha256::digest(&onion)[..6]);
             let l =
                 self.0
@@ -863,8 +858,8 @@ impl Node {
         }
         Ok(())
     }
-    /// Passa elenco e indirizzi agli altri e chiede i loro. Dopo ogni modifica riprova
-    /// con chi non l'ha ancora ricevuta.
+    /// Passes the list and addresses to the others and asks for theirs. After each
+    /// change it retries with whoever has not received it yet.
     async fn keep_in_sync(self) {
         let mut plan: HashMap<DeviceId, (Instant, Duration)> = HashMap::new();
         let gate = Instant::now() + GATE_TIME;
@@ -872,7 +867,7 @@ impl Node {
         let mut news = self.0.news.subscribe();
         let mut told = news.borrow().1;
         loop {
-            // un elenco nuovo va detto subito, gli indirizzi possono viaggiare insieme
+            // a new list must be told at once, addresses can travel together
             if news.borrow().1 == told && news.borrow().0 > 1 {
                 sleep(GATHER).await;
             }
@@ -885,7 +880,7 @@ impl Node {
                 let p = plan.entry(d.id).or_insert((Instant::now(), RETRY_MIN));
                 let known = lock(&self.0.acked).get(&d.id) == Some(&now_at);
                 if !known && p.0 > Instant::now() + p.1 {
-                    *p = (Instant::now(), RETRY_MIN); // novita': avvisa subito
+                    *p = (Instant::now(), RETRY_MIN); // news: tell them right away
                 }
                 if p.0 <= Instant::now() {
                     due.push(d.id);
@@ -903,7 +898,7 @@ impl Node {
                     (*id, ok)
                 }
             }));
-            // una modifica durante il giro non deve aspettare i dispositivi spenti
+            // a change during the round must not wait for devices that are off
             let round = tokio::select! {
                 x = round => x,
                 _ = news.wait_for(|n| n.1 != stamp) => { continue }
@@ -916,13 +911,13 @@ impl Node {
                 *p = match ok {
                     Ok(()) => (Instant::now() + SYNC_EVERY, RETRY_MIN),
                     Err(e) => {
-                        tracing::debug!(?id, "elenco non scambiato: {e}");
+                        tracing::debug!(?id, "list not exchanged: {e}");
                         (Instant::now() + p.1, (p.1 * 2).min(RETRY_MAX))
                     }
                 };
             }
             if news.borrow().0 != now_at {
-                continue; // novita' arrivate durante il giro
+                continue; // news arrived during the round
             }
             let next = plan
                 .values()
@@ -935,7 +930,7 @@ impl Node {
     async fn sync_with(&self, id: &DeviceId) -> Result<()> {
         let (_, reply) = self.ask(id, &Request::Sync(Box::new(self.news()))).await?;
         let Reply::News(theirs) = reply else {
-            return Err(Error::Security("risposta inattesa"));
+            return Err(Error::Security("unexpected answer"));
         };
         self.offer(id, (*theirs).clone()).await?;
         if *id == self.roster().owner_device {
@@ -943,7 +938,7 @@ impl Node {
         }
         let at = self.0.news.borrow().0;
         if *theirs != self.news() {
-            return Err(Error::Timeout("novità non ancora uguali"));
+            return Err(Error::Timeout("news still differ"));
         }
         lock(&self.0.acked).insert(*id, at);
         Ok(())
@@ -952,15 +947,15 @@ impl Node {
         let _ = self.0.fresh.subscribe().wait_for(|f| *f).await;
     }
 
-    // ---------- collegamenti ----------
+    // ---------- links ----------
 
     fn live(&self, id: &DeviceId) -> Option<Arc<Link>> {
         let mut links = lock(&self.0.links);
         links.retain(|l| l.is_open());
         links.iter().rev().find(|l| l.peer == *id).cloned()
     }
-    /// Il collegamento con un dispositivo. Vale il primo che arriva: la nostra
-    /// chiamata oppure la sua, se nel frattempo ci ha chiamato lui.
+    /// The link to a device. The first to come up wins: our call,
+    /// or theirs if they called us in the meantime.
     async fn link_to(&self, id: &DeviceId) -> Result<Arc<Link>> {
         let mut news = self.0.arrived.subscribe();
         let theirs = async {
@@ -975,16 +970,16 @@ impl Node {
     }
     async fn dial(&self, id: &DeviceId) -> Result<Arc<Link>> {
         let one = lock(&self.0.dialing).entry(*id).or_default().clone();
-        let _one = one.lock().await; // una chiamata alla volta per dispositivo
+        let _one = one.lock().await; // one call at a time per device
         if let Some(l) = self.live(id) {
             return Ok(l);
         }
         let r = self.roster();
         let d = r
             .device(id)
-            .ok_or(Error::Security("dispositivo non registrato"))?;
+            .ok_or(Error::Security("device not registered"))?;
         let onion = lock(&self.0.book).get(&d.id).map(|a| a.onion.clone());
-        let onion = onion.ok_or(Error::Timeout("indirizzo non ancora noto"))?;
+        let onion = onion.ok_or(Error::Timeout("address not known yet"))?;
         let dial = async {
             let io = self
                 .0
@@ -995,7 +990,7 @@ impl Node {
         };
         let io = timeout(DIAL_TIME, dial)
             .await
-            .map_err(|_| Error::Timeout("dispositivo non raggiungibile"))??;
+            .map_err(|_| Error::Timeout("device cannot be reached"))??;
         self.register(io, *id, true)
     }
     fn register(
@@ -1006,10 +1001,10 @@ impl Node {
     ) -> Result<Arc<Link>> {
         let (link, inbound) = Link::new(io, id, dialed);
         lock(&self.0.links).push(link.clone());
-        // ricontrolla dopo l'inserimento: l'elenco puo' essere cambiato nel frattempo
+        // check again after inserting: the list may have changed meanwhile
         if self.roster().device(&id).is_none() || self.0.stop.is_cancelled() {
             link.close();
-            return Err(Error::Security("dispositivo non registrato"));
+            return Err(Error::Security("device not registered"));
         }
         self.spawn(self.clone().serve_link(link.clone(), inbound));
         self.0.arrived.send_replace(());
@@ -1024,7 +1019,7 @@ impl Node {
             let reply = channel::receive(&mut s).await?;
             Ok((s, reply))
         };
-        // l'altro puo' dover prima ricontrollare l'elenco
+        // the other side may have to recheck the list first
         let limit = if matches!(q, Request::Open(_)) {
             REPLY_TIME + GATE_TIME
         } else {
@@ -1033,8 +1028,8 @@ impl Node {
         match timeout(limit, talk).await {
             Ok(r) => r,
             Err(_) => {
-                link.close(); // muto: la prossima volta se ne apre uno nuovo
-                Err(Error::Timeout("dispositivo non raggiungibile"))
+                link.close(); // silent: next time a new one is opened
+                Err(Error::Timeout("device cannot be reached"))
             }
         }
     }
@@ -1053,8 +1048,8 @@ impl Node {
                 })
                 .await;
                 match r.and_then(|(io, id)| me.register(io, id, false)) {
-                    Ok(l) => tracing::debug!(peer = ?l.peer, "collegato"),
-                    Err(e) => tracing::info!("ingresso rifiutato: {e}"),
+                    Ok(l) => tracing::debug!(peer = ?l.peer, "connected"),
+                    Err(e) => tracing::info!("entry refused: {e}"),
                 }
             });
         }
@@ -1064,7 +1059,7 @@ impl Node {
             let (me, link) = (self.clone(), link.clone());
             self.spawn(async move {
                 if let Err(e) = me.serve_stream(&link, s).await {
-                    tracing::debug!("canale: {e}");
+                    tracing::debug!("stream: {e}");
                 }
             });
         }
@@ -1072,7 +1067,7 @@ impl Node {
     async fn serve_stream(&self, link: &Link, mut s: Stream) -> Result<()> {
         let q = timeout(REPLY_TIME, channel::receive(&mut s))
             .await
-            .map_err(|_| Error::Timeout("richiesta"))??;
+            .map_err(|_| Error::Timeout("request"))??;
         match q {
             Request::Ping => channel::send(&mut s, &Reply::Ok).await,
             Request::Sync(n) => {
@@ -1083,7 +1078,7 @@ impl Node {
                 *lock(&link.last_used) = Instant::now();
                 self.wait_fresh().await;
                 if self.roster().device(&link.peer).is_none() {
-                    return Err(Error::Security("dispositivo non registrato"));
+                    return Err(Error::Security("device not registered"));
                 }
                 let allowed = lock(&self.0.settings)
                     .exposed
@@ -1092,16 +1087,14 @@ impl Node {
                 if !allowed {
                     return channel::send(
                         &mut s,
-                        &Reply::Denied(format!(
-                            "la porta {port} non è aperta a questo dispositivo"
-                        )),
+                        &Reply::Denied(format!("port {port} is not open to this device")),
                     )
                     .await;
                 }
                 let Ok(mut tcp) = local::connect(port).await else {
                     return channel::send(
                         &mut s,
-                        &Reply::Denied(format!("il servizio sulla porta {port} è spento")),
+                        &Reply::Denied(format!("the service on port {port} is off")),
                     )
                     .await;
                 };
@@ -1111,7 +1104,7 @@ impl Node {
             }
         }
     }
-    /// Tiene vivi i collegamenti che servono, lascia andare quelli inutili.
+    /// Keeps useful links alive, lets go of the others.
     async fn keep_links(self) {
         let mut pinged: HashMap<DeviceId, Instant> = HashMap::new();
         loop {
@@ -1119,7 +1112,7 @@ impl Node {
             {
                 let _guard = self.0.updating.lock().await;
                 if let Err(e) = self.tidy_addresses() {
-                    tracing::warn!("vecchi indirizzi: {e}");
+                    tracing::warn!("old addresses: {e}");
                 }
             }
             let wanted: Vec<_> = {
@@ -1170,7 +1163,7 @@ impl Node {
         }));
         Ok(port)
     }
-    /// Prepara il collegamento prima che serva e lo rifa' se cade.
+    /// Prepares the link before it is needed and rebuilds it if it drops.
     fn spawn_warm(&self, f: &Forward, stop: &CancellationToken) {
         let (me, name) = (self.clone(), f.device.clone());
         tokio::spawn(stop.clone().run_until_cancelled_owned(async move {
@@ -1195,7 +1188,7 @@ impl Node {
     }
 }
 
-/// Un invito in attesa del nuovo dispositivo.
+/// An invite waiting for the new device.
 pub struct Invitation {
     node: Node,
     owner: Seed,
@@ -1204,11 +1197,11 @@ pub struct Invitation {
     deadline: Instant,
 }
 impl Invitation {
-    /// Il codice da dare al nuovo dispositivo. E' un segreto.
+    /// The code to give to the new device. It is a secret.
     pub fn code(&self) -> String {
         self.secret.code().to_string()
     }
-    /// Aspetta il nuovo dispositivo. L'invito si consuma comunque vada.
+    /// Waits for the new device. The invite is spent whatever happens.
     pub async fn wait(mut self) -> Result<Candidate> {
         let found = async {
             loop {
@@ -1222,13 +1215,13 @@ impl Invitation {
                 .await
                 {
                     Ok(c) => return Ok::<_, Error>(c),
-                    Err(e) => tracing::info!("invito, tentativo non valido: {e}"),
+                    Err(e) => tracing::info!("invite, invalid attempt: {e}"),
                 }
             }
         };
         let mut channel = match tokio::time::timeout_at(self.deadline, found).await {
             Ok(c) => c?,
-            Err(_) => return user("l'invito è scaduto senza che nessuno lo usasse"),
+            Err(_) => return user("the invite expired before anyone used it"),
         };
         let (number, h) = invite::owner(&mut channel).await?;
         let device = Device {
@@ -1246,26 +1239,26 @@ impl Invitation {
             channel,
             _stop: self.listener.stop,
         };
-        // problemi evidenti: si dicono subito a entrambi
+        // obvious problems: tell both sides right away
         let r = c.node.roster();
         let problem = if check_name(&c.device.name).is_err() {
-            Some("il nome del dispositivo non va bene")
+            Some("the device name cannot be used")
         } else if r.named(&c.device.name).is_ok() {
-            Some("esiste già un dispositivo con questo nome")
+            Some("there is already a device with this name")
         } else if Address::check(c.address.clone(), &c.device.sign).is_err() {
-            Some("l'indirizzo del dispositivo non è valido")
+            Some("the device address is not valid")
         } else {
             None
         };
         if let Some(p) = problem {
             c.say(&Verdict::Refused(p.into())).await;
-            return user(format!("{p}: crea un nuovo invito"));
+            return user(format!("{p}: create a new invite"));
         }
         Ok(c)
     }
 }
 
-/// Un dispositivo che chiede di entrare: serve la conferma del proprietario.
+/// A device asking to come in: it needs the owner's confirmation.
 pub struct Candidate {
     node: Node,
     owner: Seed,
@@ -1279,7 +1272,7 @@ impl Candidate {
     pub fn name(&self) -> &str {
         &self.device.name
     }
-    /// Deve essere uguale a quello mostrato sull'altro schermo.
+    /// Must match the one shown on the other screen.
     pub fn number(&self) -> &str {
         &self.number
     }
@@ -1305,14 +1298,14 @@ impl Candidate {
         match timeout(REPLY_TIME, talk).await {
             Ok(Ok(())) => Ok(()),
             _ => user(format!(
-                "«{}» è registrato ma non ha confermato: se non si collega, toglilo e invitalo di nuovo",
+                "“{}” is registered but did not confirm: if it does not connect, remove it and invite it again",
                 self.device.name
             )),
         }
     }
     pub async fn refuse(mut self) {
         self.say(&Verdict::Refused(
-            "i numeri non coincidono o non ti ha riconosciuto".into(),
+            "the numbers differ, or the owner did not recognise you".into(),
         ))
         .await;
     }

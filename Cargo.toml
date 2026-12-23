@@ -18,7 +18,7 @@ disallowed_methods = "deny"
 [profile.release]
 strip = true
 
-# la password del proprietario e' lenta apposta: senza ottimizzazione i test diventano lentissimi
+# the owner password is slow on purpose: unoptimised, the tests would crawl
 [profile.dev.package.argon2]
 opt-level = 3
 [profile.dev.package.blake2]

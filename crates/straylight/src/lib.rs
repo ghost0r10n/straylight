@@ -1,10 +1,10 @@
-//! Straylight: reti private sopra Tor in cui entrano solo i dispositivi
-//! registrati dal proprietario.
+//! Straylight: private networks over Tor that only devices registered by the
+//! owner can enter.
 //!
-//! In questa versione esiste solo la modalita' **Solo Tor**: se Tor non va,
-//! non ci si collega. Non c'e' codice per collegamenti diretti.
+//! This version has a single mode, **Tor only**: if Tor does not work, nothing
+//! connects. There is no code for direct connections.
 //!
-//! Si parte da [`Node::create`] o [`Node::join`], poi [`Node::start`].
+//! Start with [`Node::create`] or [`Node::join`], then [`Node::start`].
 
 mod address;
 mod channel;
