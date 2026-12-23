@@ -71,6 +71,7 @@ pre b{background:linear-gradient(#0000 45%,var(--light) 45% 92%,#0000 92%);font-
 .vs thead th{font-size:1.6rem;font-weight:700}.vs tbody th{font-weight:700;width:23%}.vs tbody td{width:36%;color:var(--soft)}.vs tbody td:last-child{color:var(--ink);font-weight:600;padding-right:0}
 .vs td span{background:linear-gradient(#0000 55%,var(--light) 55% 94%,#0000 94%);-webkit-box-decoration-break:clone;box-decoration-break:clone}
 .vs .box h3{font-size:1.4rem;margin-bottom:6px}.vs .box p{max-width:66ch}
+.film figure{position:relative;margin-top:34px;isolation:isolate;padding:5px}.film figure::before{content:"";position:absolute;inset:0;border:5px solid var(--ink);border-radius:18px 10px 20px 9px/10px 19px 9px 17px;filter:url(#hand);pointer-events:none;z-index:1}.film video{display:block;width:100%;height:auto;border-radius:14px 8px 15px 8px}.film button{position:absolute;inset:0;margin:auto;width:clamp(76px,13vw,140px);height:clamp(76px,13vw,140px);padding:0;border:0;background:none;cursor:pointer;z-index:2;transition:transform .15s}.film button:hover{transform:rotate(-4deg) scale(1.06)}.film button svg{display:block;width:100%;overflow:visible;filter:url(#hand)}.film [hidden]{display:none}
 .lists{display:grid;grid-template-columns:1fr 1fr;gap:30px 70px;margin-top:34px}
 .lists h3{font-size:1.6rem;margin-bottom:12px}
 .lists ul{list-style:none;display:grid;gap:14px}.lists li{position:relative;padding-left:42px}
@@ -91,7 +92,7 @@ footer{padding:34px 0 50px;font-size:1.05rem;color:var(--soft)}footer p+p{margin
     <svg id="beam" aria-hidden="true"><path class="ink"/></svg>
     <div><h1>Take back the free network</h1>
       <p>Host your apps at home and reach them from anywhere. No open ports, no company in the middle: just Tor, and the devices you invite.</p>
-      <div class="links"><a class="btn" href="https://github.com/ghost0r10n/straylight">Get the code</a><a href="#story">See the idea, drawn</a></div></div>
+      <div class="links"><a class="btn" href="https://github.com/ghost0r10n/straylight">Get the code</a><a href="#film">Watch it work, one minute</a><a href="#story">See the idea, drawn</a></div></div>
     <svg id="torch" viewBox="0 90 330 330" aria-hidden="true"><circle class="g" cx="78" cy="186" r="62"/><path class="i " pathLength="1" d="M221.0 210.9a31.0 32.550000000000004 0 1 0 -1 5"/><circle class="d" cx="177.6" cy="206.25" r="4.03"/><circle class="d" cx="202.4" cy="206.25" r="4.03"/><path class="i " pathLength="1" d="M176.05 221.75q13.950000000000001 15.5 27.900000000000002 0"/><path class="i " pathLength="1" d="M190 243.45000000000002q-3 30 0 82.15l-23.25 72.85000000000001h-13.950000000000001M190 325.6l24.8 72.85000000000001h13.950000000000001"/><path class="i " pathLength="1" d="M190 263.6Q123 277 78 163.60000000000002"/><path class="i " pathLength="1" d="M190 263.6Q210 309 224 315.6"/><path class="i " pathLength="1" d="M155.9 206.25q2 -37.2 37.2 -35.65q31.0 1 31.0 37.2q-31.0 -2 -37.2 -18.6q-8 18.6 -31.0 17.05"/><path class="i " pathLength="1" d="M72 174q6 -14 12 0"/><path class="i y" pathLength="1" d="M68 175h20l3 27h-26z"/><path class="i " pathLength="1" d="M78 196q-5 -6 0 -13q5 7 0 13"/><path class="i " pathLength="1" d="M20 401q80 -7 150 0t140 -2"/></svg>
   </div>
 </header>
@@ -108,6 +109,11 @@ footer{padding:34px 0 50px;font-size:1.05rem;color:var(--soft)}footer p+p{margin
   <p class="lead">Because a VPN usually makes you choose: open a port to the Internet, or trust a company. Here you do neither.</p>
   <table><thead><tr><td></td><th scope="col">A usual VPN</th><th scope="col">Straylight</th></tr></thead><tbody><tr><th scope="row">Ports open to the Internet</th><td data-l="A usual VPN">One, on your router or on a server you rent, unless a company connects you</td><td data-l="Straylight"><span>None. Your devices only call out, nobody calls in</span></td></tr><tr><th scope="row">Companies</th><td data-l="A usual VPN">Without an open port, a company introduces your devices to each other, and you need its account</td><td data-l="Straylight"><span>None, and no account. Volunteers carry your data, and none of them sees the whole journey</span></td></tr><tr><th scope="row">Your Internet address</th><td data-l="A usual VPN">The other devices or the server usually see it</td><td data-l="Straylight"><span>Your other devices never get it</span></td></tr><tr><th scope="row">What your devices can reach</th><td data-l="A usual VPN">Often the whole computer, until you write rules</td><td data-l="Straylight"><span>Nothing, until you open one app for the devices you choose</span></td></tr><tr><th scope="row">When you remove a device</th><td data-l="A usual VPN">It loses its key, the addresses stay</td><td data-l="Straylight"><span>It is cut off, and the others change address</span></td></tr></tbody></table>
   <div class="box"><h3>Sometimes a VPN is the better choice</h3><p>It is much faster, and it carries video calls and fast games. It already has apps for phones, while ours is still to be made. The well-known ones have been checked by outside experts, and Straylight has not yet. And if you want to hide which sites you visit, Straylight does not do that: it only connects your own devices.</p></div>
+</section>
+<section class="w true film" id="film"><h2>Watch it work</h2>
+  <p class="lead">Two computers, a notes app, and no open ports. One minute, no sound.</p>
+  <figure><video controls playsinline preload="none" poster="film.jpg" width="1920" height="1080" src="film.mp4" aria-label="A home computer creates a network and invites a laptop. Both show the same number. The laptop opens the notes app that runs at home, and a note written on one appears on the other."></video><button type="button" aria-label="Play the video" hidden><svg viewBox="0 0 120 120" aria-hidden="true"><path class="i y" d="M60 6q50 2 53 52q1 52 -52 56q-54 -1 -55 -55q3 -52 54 -53z"/><path class="d" d="M46 34l42 26l-41 27z"/></svg></button></figure>
+  <p class="small">A real recording of two virtual machines, each on its own network, talking over Tor. Waits are shortened.</p>
 </section>
 <section class="w now" id="start"><h2>Now you</h2>
   <ol>
@@ -159,6 +165,9 @@ stray <b>connect</b> home-pc:8080</pre></div></li>
   rooms.forEach(r => { r.setAttribute("role", "button"); r.setAttribute("tabindex", 0); r.setAttribute("aria-label", "Open " + r.dataset.name); r.setAttribute("aria-pressed", false);
     r.addEventListener("click", () => flip(r)); r.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(r); } }); });
   $("#rooms .art").setAttribute("role", "group"); flip(rooms[4]);
+  // the film starts from the big button, then the usual controls take over
+  const film = $(".film video"), play = $(".film button"); film.controls = false; play.hidden = false;
+  play.addEventListener("click", () => { film.controls = true; film.play(); film.focus(); }); film.addEventListener("play", () => play.hidden = true);
   // the scribble to rub away
   const c = $("#rub"), g = c.getContext("2d"); let W, H, touched = false, begun = false, prev, wiped = 0;
   const scribble = () => {

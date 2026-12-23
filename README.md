@@ -8,7 +8,9 @@ We think it belongs in ordinary life. Straylight uses Tor for the most ordinary 
 
 No ports open to the Internet. No company in the middle. No account, nothing to pay, nothing to change on your router.
 
-**[See the site](https://ghost0r10n.github.io/straylight/)**
+[![Two computers sharing a notes app through Straylight](docs/film.jpg)](https://ghost0r10n.github.io/straylight/#film)
+
+**[Watch it work, one minute](https://ghost0r10n.github.io/straylight/#film)** · [See the site](https://ghost0r10n.github.io/straylight/)
 
 > **Test version.** No outside expert has reviewed its security yet. Do not rely on it for anything sensitive. Found a flaw? Read [SECURITY.md](SECURITY.md).
 
@@ -106,7 +108,7 @@ cargo run --release -p demo      # then open http://127.0.0.1:7777
 To open it from another device, add a port and this computer's address on your VPN: `cargo run --release -p demo -- 7777 ADDRESS`. Anyone who can reach that address can press the buttons.
 
 ## For developers
-The library is in `crates/straylight`, the command in `crates/stray`. Choices and limits are in [DESIGN.md](DESIGN.md).
+The library is in `crates/straylight`, the command in `crates/stray`. Choices and limits are in [DESIGN.md](DESIGN.md). What comes next is in [ROADMAP.md](ROADMAP.md).
 ```
 nix-shell                      # or Rust 1.92+, pasta, tcpdump
 cargo test                     # fast, without Tor
