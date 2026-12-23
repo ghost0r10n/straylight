@@ -6,7 +6,7 @@ Tor is thousands of computers lent by volunteers so that people can talk without
 
 We think it belongs in ordinary life. Straylight uses Tor for the most ordinary thing there is: reaching your own devices. Your home computer, your laptop, your mother's PC find each other wherever they are, and only the devices you invite can come in.
 
-No account. No company in the middle. Nothing to pay. Nothing to change on your router.
+No ports open to the Internet. No company in the middle. No account, nothing to pay, nothing to change on your router.
 
 **[See the site](https://ghost0r10n.github.io/straylight/)**
 
@@ -24,6 +24,13 @@ Your devices talk through Tor. Messages hop across several volunteers' computers
 If Tor does not work, Straylight stops. It never falls back to a direct connection.
 
 Straylight collects no data at all.
+
+## Why not just a VPN?
+Because a VPN usually makes you choose: open a port to the Internet (at home or on a rented server), or trust a company to connect your devices. Here you do neither. Your devices only make outgoing connections to Tor, and the ports Straylight opens on your computer are on 127.0.0.1 only.
+
+Also, your devices never learn each other's Internet address, nothing is reachable until you open it, and when you remove a device the others change address.
+
+A VPN is the better choice if you need speed, video calls or fast games (Straylight carries TCP only), a phone app today (ours is still to be made), or something outside experts have already checked. And Straylight does not hide which sites you visit: it only connects your own devices.
 
 ## Install
 Linux only for now, and you need to be comfortable with a terminal. With Rust 1.92 or newer:
