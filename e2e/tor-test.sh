@@ -52,13 +52,14 @@ result old only 70; C=$? # 52 and 56: connection closed without an answer; 28 wo
 s laptop list | sed 's/^/        /'
 
 echo "4. removal during a download"
-send old download "curl -s -m 100 -o /dev/null http://127.0.0.1:8080/huge; c=\$?; date +%s.%N; exit \$c"
+send old download "curl -s -m 240 -o '$R/old/huge' http://127.0.0.1:8080/huge"
 sleep 6; [ -e "$R/old/cmd/download.done" ] && no "the download had already ended: test not valid"
 echo wrong | s pc remove old > /dev/null 2>&1 && no "removed with the wrong password" || ok "wrong password: nothing removed"
 cp "$R/pc/net/addresses.json" "$R/addresses-before.json"
 send laptop long "curl -sf -m 150 -o '$R/laptop/long' http://127.0.0.1:8080/ten"; sleep 2
 T=$(t); echo "$PW" | s pc remove old > /dev/null || no "remove"
-result old download 20; C=$?; [ $C != 0 ] && [ $C != 99 ] && ok "connection closed after $(python3 -Ic "print(f'{$(tail -n 1 "$R/old/cmd/download.out")-$T:.2f}s')")" || no "not closed ($C)"
+got() { stat -c %s "$R/old/huge"; }; B0=$(got); sleep 2; B1=$(got); sleep 6; B2=$(got) # what was on its way may still land
+[ "$B1" = "$B2" ] && [ "$B2" -lt 100000000 ] && ok "download stopped: $((B1 - B0)) bytes in the first 2 s after removal, then none" || no "still downloading: $B0 $B1 $B2"
 send old retry "for i in 1 2 3 4 5; do curl -s -m 15 http://127.0.0.1:8080/ && exit 0; sleep 2; done; exit 1"
 s pc list | grep -qw old && no "still on the list" || ok "no longer on the list"
 C=$(sed -n 's/.*Invite code: //p' "$R/laptop/invite.txt")
@@ -76,6 +77,7 @@ send laptop block block; result laptop block 10; sleep 1
 send laptop down "curl -s -m 25 http://127.0.0.1:8080/"
 result laptop down 40; [ $? != 0 ] && ok "without Tor nothing gets through" || no "it gets through anyway!"
 result old retry 120; [ $? = 1 ] && ok "old: refused, 5 times out of 5" || no "old got back in"
+result old download 200; C=$?; [ $C != 0 ] && [ $C != 99 ] && [ "$(got)" = "$B2" ] && ok "old's download fails, with not a byte more" || no "old's download ($C, $(got) bytes)"
 result old code 60; ! grep -q Done "$R/old/cmd/code.out" && ok "used code: does not work" || no "code reused"
 await "$R/laptop/cmd/start.out" "restarting it" 90 && ok "unreachable service: restarted by itself" || no "service was not restarted"
 send laptop unblock unblock; result laptop unblock 10; T=$(t)

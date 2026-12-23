@@ -33,7 +33,11 @@ Also, your devices never learn each other's Internet address, nothing is reachab
 A VPN is the better choice if you need speed, video calls or fast games (Straylight carries TCP only), a phone app today (ours is still to be made), or something outside experts have already checked. And Straylight does not hide which sites you visit: it only connects your own devices.
 
 ## Install
-Linux only for now, and you need to be comfortable with a terminal. With Rust 1.92 or newer:
+Linux only for now, and you need to be comfortable with a terminal.
+
+**Ready to use:** take the file for your computer from the [releases page](https://github.com/ghost0r10n/straylight/releases), unpack it and run `./stray`. It needs nothing else, on any common Linux since about 2018. GitHub builds it from this source; `SHA256SUMS` lets you check the download. The ARM version is built the same way but has not been tried yet.
+
+**From source,** with Rust 1.92 or newer:
 ```
 git clone https://github.com/ghost0r10n/straylight
 cd straylight
@@ -89,7 +93,7 @@ See who is there with `stray list`. Remove a device with `stray remove laptop`. 
 **In some countries and on some networks Tor is blocked or forbidden.** Check before using it. This version cannot get around blocks.
 
 ## How fast it is
-Fine for documents, photos, websites and terminals. Not for video or large backups: expect about a third of a megabyte per second and a delay of about one second. Now and then a download stalls and has to be repeated. The numbers are in [MEASUREMENTS.md](MEASUREMENTS.md).
+Fine for documents, photos, websites and terminals. Not for video or large backups: expect about a third of a megabyte per second and a delay of about one second. If a path breaks halfway, a download pauses and then carries on from where it was. The numbers are in [MEASUREMENTS.md](MEASUREMENTS.md).
 
 ## Give something back
 Tor's bandwidth is donated, so do not waste it. If Straylight is useful to you, help the network that carries it: [run a relay](https://community.torproject.org/relay/) or [donate](https://donate.torproject.org/).

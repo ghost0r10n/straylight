@@ -14,6 +14,7 @@ mod keys;
 mod link;
 mod local;
 mod node;
+mod resume;
 mod roster;
 mod store;
 mod tor;
@@ -21,5 +22,5 @@ mod transport;
 
 pub use error::{Error, Result};
 pub use keys::DeviceId;
-pub use link::Stream;
 pub use node::{Candidate, DeviceStatus, Exposure, Forward, Invitation, NetworkStatus, Node};
+pub use resume::Stream;

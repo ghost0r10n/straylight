@@ -3,9 +3,10 @@ use crate::error::{Error, Result};
 use crate::keys::DeviceId;
 use std::io;
 use std::pin::Pin;
-use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering::Relaxed};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::task::{Context, Poll, ready};
+use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncWrite, DuplexStream, ReadBuf};
 use tokio::sync::{mpsc, oneshot};
 use tokio::time::Instant;
@@ -19,6 +20,12 @@ pub(crate) struct Link {
     pub closed: CancellationToken,
     active: Arc<AtomicUsize>,
     pub last_used: Mutex<Instant>,
+    /// when the last byte arrived, whatever it was
+    heard: Arc<Mutex<Instant>>,
+    pinging: AtomicBool,
+    /// bytes in both directions, and how many there were after the last ping
+    moved: Arc<AtomicU64>,
+    moved_at_ping: AtomicU64,
 }
 impl Link {
     pub fn new(
@@ -28,6 +35,9 @@ impl Link {
     ) -> (Arc<Self>, mpsc::Receiver<Stream>) {
         let mut cfg = yamux::Config::default();
         cfg.set_max_num_streams(256);
+        let heard = Arc::new(Mutex::new(Instant::now()));
+        let moved = Arc::new(AtomicU64::new(0));
+        let io = Heard(io, heard.clone(), moved.clone());
         let conn = yamux::Connection::new(
             io.compat(),
             cfg,
@@ -46,6 +56,10 @@ impl Link {
             closed: CancellationToken::new(),
             active: Arc::default(),
             last_used: Mutex::new(Instant::now()),
+            heard,
+            pinging: AtomicBool::new(false),
+            moved,
+            moved_at_ping: AtomicU64::new(0),
         });
         tokio::spawn(drive(
             conn,
@@ -69,13 +83,71 @@ impl Link {
     pub fn close(&self) {
         self.closed.cancel();
     }
+    /// One ping at a time.
+    pub fn start_ping(&self) -> bool {
+        !self.pinging.swap(true, Relaxed)
+    }
+    pub fn end_ping(&self) {
+        self.moved_at_ping.store(self.moved.load(Relaxed), Relaxed);
+        self.pinging.store(false, Relaxed);
+    }
+    /// Whether more than a ping has gone through since the last one. An idle link
+    /// is left alone: waking a phone up has a price.
+    pub fn has_worked(&self) -> bool {
+        self.moved.load(Relaxed) > self.moved_at_ping.load(Relaxed) + 400
+    }
+    /// For how long nothing at all has arrived.
+    pub fn silent_for(&self) -> Duration {
+        self.heard
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .elapsed()
+    }
     pub fn active(&self) -> usize {
         self.active.load(Relaxed)
     }
 }
 
+/// Notes when bytes arrive: that is how a slow link differs from a dead one.
+struct Heard(DuplexStream, Arc<Mutex<Instant>>, Arc<AtomicU64>);
+impl AsyncRead for Heard {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
+        let before = buf.filled().len();
+        let r = Pin::new(&mut self.0).poll_read(cx, buf);
+        if r.is_ready() {
+            self.2
+                .fetch_add((buf.filled().len() - before) as u64, Relaxed);
+            *self.1.lock().unwrap_or_else(PoisonError::into_inner) = Instant::now();
+        }
+        r
+    }
+}
+impl AsyncWrite for Heard {
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &[u8],
+    ) -> Poll<io::Result<usize>> {
+        let r = Pin::new(&mut self.0).poll_write(cx, buf);
+        if let Poll::Ready(Ok(n)) = r {
+            self.2.fetch_add(n as u64, Relaxed);
+        }
+        r
+    }
+    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.0).poll_flush(cx)
+    }
+    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.0).poll_shutdown(cx)
+    }
+}
+
 async fn drive(
-    mut conn: yamux::Connection<Compat<DuplexStream>>,
+    mut conn: yamux::Connection<Compat<Heard>>,
     mut open: mpsc::Receiver<oneshot::Sender<yamux::Stream>>,
     inbound: mpsc::Sender<Stream>,
     closed: CancellationToken,
@@ -115,9 +187,8 @@ async fn drive(
     closed.cancel();
 }
 
-/// An open stream to a service on another device.
-/// If the device is removed, reads and writes fail at once.
-pub struct Stream {
+/// One of the streams of a link. It dies with the link.
+pub(crate) struct Stream {
     io: Compat<yamux::Stream>,
     closed: Pin<Box<WaitForCancellationFutureOwned>>,
     is_closed: bool,

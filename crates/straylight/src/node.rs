@@ -4,7 +4,8 @@ use crate::channel::{self, BoxIo, InviteChannel};
 use crate::error::{Error, Result, user};
 use crate::invite::{self, Hello, Joined, Secret, Verdict};
 use crate::keys::{DeviceId, DeviceKeys, OwnerKey, Seed, Signed, from_code, to_code};
-use crate::link::{Link, Stream};
+use crate::link::{Link, Stream as Raw};
+use crate::resume::{self, RESUME_FOR, Stream};
 use crate::roster::{Device, MAX_DEVICES, Mode, Roster, SignedRoster, check_name, now};
 use crate::store::Store;
 use crate::transport::{Listener, Transport};
@@ -41,7 +42,16 @@ const RETRY_MIN: Duration = Duration::from_millis(if cfg!(test) { 200 } else { 5
 const RETRY_MAX: Duration = Duration::from_secs(5 * 60);
 /// Gathers several new addresses into one round of updates.
 const GATHER: Duration = Duration::from_millis(if cfg!(test) { 10 } else { 1000 });
+/// How often links are looked at. Those in use are also asked for a sign of life.
+const LOOK_EVERY: Duration = Duration::from_millis(if cfg!(test) { 100 } else { 5000 });
 const PING_EVERY: Duration = Duration::from_secs(45);
+/// After a ping, a link that stays completely silent for this long is dead. A slow
+/// one is not: its bytes keep coming, even if the answer is stuck behind a big file.
+const DEAD_AFTER: Duration = Duration::from_millis(if cfg!(test) { 1000 } else { 12_000 });
+/// Whoever called pings at least every `PING_EVERY`: past this, they are gone.
+const ABANDONED: Duration = Duration::from_secs(180);
+/// Streams a single device can have open towards us.
+const MAX_STREAMS: usize = 256;
 const IDLE: Duration = Duration::from_secs(180);
 
 /// A service on another device, opened on 127.0.0.1.
@@ -108,14 +118,29 @@ struct Settings {
 #[derive(Serialize, Deserialize)]
 enum Request {
     Sync(Box<News>),
-    Open(u16),
+    /// `again`: the stream already exists, `got` is how much of it has arrived.
+    Open {
+        port: u16,
+        id: StreamId,
+        got: u64,
+        again: bool,
+    },
     Ping,
+}
+type StreamId = [u8; 16];
+/// A stream towards another device, or from it to one of our services.
+struct Session {
+    handle: resume::Handle,
+    /// the port, if the service is ours
+    serves: Option<u16>,
 }
 #[derive(Serialize, Deserialize)]
 enum Reply {
     Ok,
     News(Box<News>),
     Denied(String),
+    /// how much of the stream has arrived
+    Open(u64),
 }
 
 /// who can discover the address, and the switch that turns it off
@@ -129,6 +154,7 @@ struct Inner {
     roster: watch::Sender<Arc<Roster>>,
     settings: Mutex<Settings>,
     links: Mutex<Vec<Arc<Link>>>,
+    sessions: Mutex<HashMap<(DeviceId, StreamId), Session>>,
     /// fires when a link comes up, whichever side started it
     arrived: watch::Sender<()>,
     dialing: Mutex<HashMap<DeviceId, Arc<AsyncMutex<()>>>>,
@@ -157,6 +183,21 @@ pub struct Node(Arc<Inner>);
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+/// Asks for a sign of life. Any byte will do, the answer itself may be in a queue.
+async fn still_alive(l: &Link) -> bool {
+    let ping = async {
+        let mut s = l.open().await?;
+        channel::send(&mut s, &Request::Ping).await?;
+        channel::receive::<_, Reply>(&mut s).await
+    };
+    let start = Instant::now();
+    let silence = async {
+        while l.silent_for().min(start.elapsed()) < DEAD_AFTER {
+            sleep(DEAD_AFTER / 12).await;
+        }
+    };
+    tokio::select! { r = ping => matches!(r, Ok(Reply::Ok)), () = silence => false }
 }
 fn describe(name: &str, k: &DeviceKeys) -> Device {
     Device {
@@ -403,6 +444,7 @@ impl Node {
             roster: watch::Sender::new(Arc::new(roster)),
             settings: Mutex::new(settings),
             links: Mutex::default(),
+            sessions: Mutex::default(),
             arrived: watch::Sender::new(()),
             dialing: Mutex::default(),
             acked: Mutex::default(),
@@ -553,16 +595,12 @@ impl Node {
             return user("port 0 is not valid");
         }
         let new = Service { port, only };
-        let mut before = None;
         self.settings(|s| {
-            before = s.exposed.iter().find(|e| e.port == port).cloned();
             s.exposed.retain(|e| e.port != port);
             s.exposed.push(new.clone());
             s.exposed.sort_unstable_by_key(|e| e.port);
         })?;
-        if let Some(old) = before {
-            self.close_links(|id| old.allows(id) && !new.allows(id));
-        }
+        self.cut_forbidden();
         Ok(())
     }
     pub fn unexpose(&self, port: u16) -> Result<()> {
@@ -574,13 +612,33 @@ impl Node {
             return user(format!("port {port} was not exposed"));
         }
         self.settings(|s| s.exposed.retain(|e| e.port != port))?;
-        self.close_links(|_| true);
+        self.cut_forbidden();
         Ok(())
     }
-    /// Streams that are already open must not outlive a revoked permission.
-    fn close_links(&self, whose: impl Fn(&DeviceId) -> bool) {
-        for l in lock(&self.0.links).iter().filter(|l| whose(&l.peer)) {
-            l.close();
+    fn allowed(&self, port: u16, id: &DeviceId) -> bool {
+        self.roster().device(id).is_some()
+            && lock(&self.0.settings)
+                .exposed
+                .iter()
+                .any(|e| e.port == port && e.allows(id))
+    }
+    /// Links and streams that are already open must not outlive a revoked
+    /// permission, not even streams that are waiting for a new link.
+    fn cut_forbidden(&self) {
+        let r = self.roster();
+        for l in lock(&self.0.links).iter() {
+            if r.device(&l.peer).is_none() {
+                l.close();
+            }
+        }
+        for ((id, _), s) in lock(&self.0.sessions).iter() {
+            let fine = match s.serves {
+                Some(port) => self.allowed(port, id),
+                None => r.device(id).is_some(),
+            };
+            if !fine {
+                s.handle.cut.cancel();
+            }
         }
     }
     /// Opens another device's service on 127.0.0.1. Without `local` it tries the
@@ -637,11 +695,95 @@ impl Node {
     pub async fn open(&self, device: &str, port: u16) -> Result<Stream> {
         self.wait_fresh().await;
         let id = self.roster().named(device)?.id;
-        let (s, reply) = self.ask(&id, &Request::Open(port)).await?;
-        match reply {
-            Reply::Ok => Ok(s),
-            Reply::Denied(why) => user(format!("{device}: {}", why.escape_debug())),
-            Reply::News(_) => Err(Error::Security("unexpected answer")),
+        let name = *crate::keys::random::<16>();
+        let (link, theirs) = match self.ask_stream(&id, port, name, None).await {
+            // the link was already dead: once more, on a new one
+            Err(Error::Closed | Error::Timeout(_) | Error::Io(_)) => {
+                self.ask_stream(&id, port, name, None).await
+            }
+            r => r,
+        }
+        .map_err(|e| match e {
+            Error::User(why) => Error::User(format!("{device}: {why}")),
+            e => e,
+        })?;
+        let (stream, handle, work) = resume::stream();
+        handle.attach(link, theirs).await?;
+        self.keep_stream(id, name, None, handle.clone(), work);
+        let me = self.clone();
+        let over = handle.cut.clone();
+        self.spawn(async move {
+            let _ = over
+                .run_until_cancelled(me.reattach(id, port, name, handle))
+                .await;
+        });
+        Ok(stream)
+    }
+    /// Asks for a stream, new or (with `got`) one to carry on with.
+    async fn ask_stream(
+        &self,
+        id: &DeviceId,
+        port: u16,
+        name: StreamId,
+        got: Option<u64>,
+    ) -> Result<(Raw, u64)> {
+        let q = Request::Open {
+            port,
+            id: name,
+            got: got.unwrap_or(0),
+            again: got.is_some(),
+        };
+        match self.ask(id, &q).await? {
+            (s, Reply::Open(theirs)) => Ok((s, theirs)),
+            (_, Reply::Denied(why)) => user(why.escape_debug().to_string()),
+            _ => Err(Error::Security("unexpected answer")),
+        }
+    }
+    /// Runs a stream and forgets it when it ends. Whatever happens, `cut` is set.
+    fn keep_stream(
+        &self,
+        peer: DeviceId,
+        name: StreamId,
+        serves: Option<u16>,
+        handle: resume::Handle,
+        work: impl Future<Output = ()> + Send + 'static,
+    ) {
+        let cut = handle.cut.clone();
+        lock(&self.0.sessions).insert((peer, name), Session { handle, serves });
+        // the permission may have been withdrawn just before we got on the list
+        self.cut_forbidden();
+        let me = self.clone();
+        self.spawn(async move {
+            work.await;
+            cut.cancel();
+            lock(&me.0.sessions).remove(&(peer, name));
+        });
+    }
+    /// Finds a new link for a stream every time it loses the one it had.
+    async fn reattach(&self, id: DeviceId, port: u16, name: StreamId, h: resume::Handle) {
+        loop {
+            h.lost.notified().await;
+            let t = Instant::now();
+            loop {
+                match self.ask_stream(&id, port, name, Some(h.got())).await {
+                    Ok((link, theirs)) => {
+                        tracing::debug!("stream resumed after {:.1?}", t.elapsed());
+                        if h.attach(link, theirs).await.is_err() {
+                            return;
+                        }
+                        break;
+                    }
+                    Err(e @ (Error::User(_) | Error::Security(_))) => {
+                        tracing::debug!("stream not resumed: {e}");
+                        return h.cut.cancel();
+                    }
+                    Err(e) => tracing::debug!("stream not resumed yet: {e}"),
+                }
+                if t.elapsed() > RESUME_FOR {
+                    return h.cut.cancel();
+                }
+                sleep(RETRY_MIN / 5).await;
+            }
         }
     }
 
@@ -795,7 +937,7 @@ impl Node {
         // security first, disk second: a full disk must not save the removed device
         let r = Arc::new(r);
         self.0.roster.send_replace(r.clone());
-        self.close_links(|id| r.device(id).is_none());
+        self.cut_forbidden();
         lock(&self.0.book).retain(|id, _| r.device(id).is_some());
         let result = self.after_install(&r);
         self.changed();
@@ -1010,7 +1152,7 @@ impl Node {
         self.0.arrived.send_replace(());
         Ok(link)
     }
-    async fn ask(&self, id: &DeviceId, q: &Request) -> Result<(Stream, Reply)> {
+    async fn ask(&self, id: &DeviceId, q: &Request) -> Result<(Raw, Reply)> {
         let link = self.link_to(id).await?;
         *lock(&link.last_used) = Instant::now();
         let talk = async {
@@ -1020,7 +1162,7 @@ impl Node {
             Ok((s, reply))
         };
         // the other side may have to recheck the list first
-        let limit = if matches!(q, Request::Open(_)) {
+        let limit = if matches!(q, Request::Open { .. }) {
             REPLY_TIME + GATE_TIME
         } else {
             REPLY_TIME
@@ -1054,7 +1196,7 @@ impl Node {
             });
         }
     }
-    async fn serve_link(self, link: Arc<Link>, mut inbound: mpsc::Receiver<Stream>) {
+    async fn serve_link(self, link: Arc<Link>, mut inbound: mpsc::Receiver<Raw>) {
         while let Some(s) = inbound.recv().await {
             let (me, link) = (self.clone(), link.clone());
             self.spawn(async move {
@@ -1064,7 +1206,7 @@ impl Node {
             });
         }
     }
-    async fn serve_stream(&self, link: &Link, mut s: Stream) -> Result<()> {
+    async fn serve_stream(&self, link: &Link, mut s: Raw) -> Result<()> {
         let q = timeout(REPLY_TIME, channel::receive(&mut s))
             .await
             .map_err(|_| Error::Timeout("request"))??;
@@ -1074,32 +1216,53 @@ impl Node {
                 self.offer(&link.peer, *n).await?;
                 channel::send(&mut s, &Reply::News(Box::new(self.news()))).await
             }
-            Request::Open(port) => {
+            Request::Open {
+                port,
+                id,
+                got,
+                again,
+            } => {
                 *lock(&link.last_used) = Instant::now();
                 self.wait_fresh().await;
-                if self.roster().device(&link.peer).is_none() {
+                let peer = link.peer;
+                if self.roster().device(&peer).is_none() {
                     return Err(Error::Security("device not registered"));
                 }
-                let allowed = lock(&self.0.settings)
-                    .exposed
-                    .iter()
-                    .any(|e| e.port == port && e.allows(&link.peer));
-                if !allowed {
-                    return channel::send(
-                        &mut s,
-                        &Reply::Denied(format!("port {port} is not open to this device")),
-                    )
-                    .await;
+                // checked again every time a stream moves to a new link
+                if !self.allowed(port, &peer) {
+                    let why = format!("port {port} is not open to this device");
+                    return channel::send(&mut s, &Reply::Denied(why)).await;
+                }
+                let known = {
+                    let all = lock(&self.0.sessions);
+                    all.get(&(peer, id))
+                        .filter(|x| x.serves == Some(port))
+                        .map(|x| x.handle.clone())
+                };
+                if let Some(h) = known {
+                    channel::send(&mut s, &Reply::Open(h.got())).await?;
+                    return h.attach(s, got).await;
+                }
+                let open = |n: &Self| {
+                    let all = lock(&n.0.sessions);
+                    all.keys().filter(|(p, _)| *p == peer).count()
+                };
+                if open(self) >= MAX_STREAMS {
+                    return Err(Error::Security("too many streams"));
+                }
+                if again {
+                    let why = "the connection was lost".to_owned();
+                    return channel::send(&mut s, &Reply::Denied(why)).await;
                 }
                 let Ok(mut tcp) = local::connect(port).await else {
-                    return channel::send(
-                        &mut s,
-                        &Reply::Denied(format!("the service on port {port} is off")),
-                    )
-                    .await;
+                    let why = format!("the service on port {port} is off");
+                    return channel::send(&mut s, &Reply::Denied(why)).await;
                 };
-                channel::send(&mut s, &Reply::Ok).await?;
-                copy_bidirectional(&mut s, &mut tcp).await?;
+                let (mut stream, handle, work) = resume::stream();
+                self.keep_stream(peer, id, Some(port), handle.clone(), work);
+                channel::send(&mut s, &Reply::Open(0)).await?;
+                handle.attach(s, got).await?;
+                copy_bidirectional(&mut stream, &mut tcp).await?;
                 Ok(())
             }
         }
@@ -1108,7 +1271,7 @@ impl Node {
     async fn keep_links(self) {
         let mut pinged: HashMap<DeviceId, Instant> = HashMap::new();
         loop {
-            sleep(Duration::from_secs(15)).await;
+            sleep(LOOK_EVERY).await;
             {
                 let _guard = self.0.updating.lock().await;
                 if let Err(e) = self.tidy_addresses() {
@@ -1124,20 +1287,23 @@ impl Node {
             };
             let links = lock(&self.0.links).clone();
             for l in links.into_iter().filter(|l| l.is_open()) {
-                let idle = l.active() == 0 && lock(&l.last_used).elapsed() > IDLE;
-                if l.dialed && idle && !wanted.contains(&l.peer) {
+                let used = l.active() > 0;
+                // silence after real traffic: is it a pause, or did the path die?
+                let doubt = used && l.has_worked() && l.silent_for() > LOOK_EVERY;
+                let idle = !used && lock(&l.last_used).elapsed() > IDLE;
+                let due = pinged.get(&l.peer).is_none_or(|t| t.elapsed() > PING_EVERY);
+                if (l.dialed && idle && !wanted.contains(&l.peer))
+                    || (!l.dialed && l.silent_for() > ABANDONED)
+                {
                     l.close();
-                } else if l.dialed && pinged.get(&l.peer).is_none_or(|t| t.elapsed() > PING_EVERY) {
+                } else if (doubt || ((used || l.dialed) && due)) && l.start_ping() {
                     pinged.insert(l.peer, Instant::now());
                     self.spawn(async move {
-                        let ping = async {
-                            let mut s = l.open().await?;
-                            channel::send(&mut s, &Request::Ping).await?;
-                            channel::receive::<_, Reply>(&mut s).await
-                        };
-                        if !matches!(timeout(REPLY_TIME, ping).await, Ok(Ok(Reply::Ok))) {
+                        if !still_alive(&l).await {
+                            tracing::debug!(peer = ?l.peer, "link dead");
                             l.close();
                         }
+                        l.end_ping();
                     });
                 }
             }

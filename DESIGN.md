@@ -1,5 +1,5 @@
 # Design
-Status: version 0.2.0. Covers the Tor only mode, the only one that exists. Numbers are in [MEASUREMENTS.md](MEASUREMENTS.md).
+Status: version 0.3.0. Covers the Tor only mode, the only one that exists. Numbers are in [MEASUREMENTS.md](MEASUREMENTS.md).
 
 ## Choices
 | Topic | Choice | Why |
@@ -39,6 +39,13 @@ Keys live in files only the user can read, never in the logs. They do not protec
 ## Permissions
 A service is open to every device in the network, or only to the ones named (`expose 8080 --to laptop`). The permission follows the device's key, not its name. Changing it closes at once the links of whoever loses it; when the last allowed device is removed, the service closes.
 
+## Streams that outlive their path
+Tor paths die, sometimes without telling anyone. Every byte of a stream has a number: the sender keeps up to 1 MiB until the other side has used it, and after a drop both carry on from there over a new link (`resume.rs`). There is no cryptography in it: links are already encrypted and tied to a device.
+- A stream belongs to the device that opened it. Another device that knows its name cannot take it over.
+- Permission is checked again at every new link. Withdrawing a service or removing a device also cuts streams that are waiting for a link.
+- A link is dead when, after a ping, **not one byte** arrives for 12 s. A slow link is left alone. Pings are only frequent right after traffic, so an idle phone can sleep.
+- **Side effect:** a removed device is not told. Its open downloads get no more bytes at once, and fail within about three minutes.
+
 ## Failures
 | What happens | Effect |
 |---|---|
@@ -46,7 +53,8 @@ A service is open to every device in the network, or only to the ones named (`ex
 | Owner off | The network works, without invites or removals |
 | Owner lost | The recovery key names another one. Without it, start a new network |
 | Service unreachable for 5 minutes | It restarts by itself |
-| File interrupted | Depends on the program in use: Straylight does not transfer files itself yet |
+| Path dies during a transfer | Noticed after about 15-20 s of silence. The stream carries on over a new link from the last byte received |
+| Other device away for more than 150 s, or restarted | The stream fails, with an error and never as a normal end |
 
 ## What it protects and what it does not
 **Protects:** contents, keeping strangers out, the IP address from other devices.
@@ -68,13 +76,14 @@ A service is open to every device in the network, or only to the ones named (`ex
 | Removal, connected devices | 1 s | 3 s |
 | Destinations outside Tor | 0 | 0 |
 
-Version 0.2.0 misses the speed and delay targets: that is the price of the full path defence.
+Version 0.3.0 misses the speed and delay targets: that is the price of the full path defence.
 
 ## Out of scope for now
 Hybrid mode, private IPs, Android, graphical interface, sending files, networks where Tor is blocked. Linux only, command line only. `start` has to stay open: the other commands talk to it.
 
 ## Still open
-- With the full defence, 3 downloads out of 30 nearly stopped (0 out of 30 without). Cause not established: perhaps slow relays, which this defence keeps for days.
+- Some paths are very slow from the start (about 3 in 84 stay under 0.06 MB/s). We only leave a path when it goes silent, not when it is slow. Leaving slow ones too would mean more paths, and a hostile relay could use that to push us towards others: to be studied first.
+- A standalone program that needs no system libraries (musl) does not start on some systems: Arti fails to read the user list. Releases use the ordinary system libraries instead.
 - Rebuilding the path every few minutes, as one study suggests: not even its authors measured the effect. Only as a separate experiment.
 - Keys of old addresses stay in Arti's local keystore: they are not deleted.
 - Stability of an Arti service running for hours: **not tested**. There is an automatic restart, but we do not know if it is enough.

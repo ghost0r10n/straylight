@@ -205,10 +205,19 @@ async fn removal_cuts_open_streams_everywhere() {
     assert!(works(&mut from_b).await);
 
     let t = Instant::now();
+    let (id, serving) = (x.node.0.me, |p: &Pc, id| {
+        lock(&p.node.0.sessions).keys().any(|(d, _)| *d == id)
+    });
+    assert!(serving(&a, id) && serving(&b, id));
     a.node.remove("x", None).await.unwrap();
+    // those who stay hang up at once, x only notices when it cannot come back
+    eventually("a hung up", || !serving(&a, id)).await;
+    assert!(t.elapsed() < Duration::from_secs(1));
+    eventually("b hung up", || !serving(&b, id)).await;
+    assert!(t.elapsed() < Duration::from_secs(5));
     let mut buf = [0; 1];
     assert!(!matches!(
-        timeout(Duration::from_secs(2), to_a.read(&mut buf))
+        timeout(Duration::from_secs(5), to_a.read(&mut buf))
             .await
             .expect("still open"),
         Ok(1..)
@@ -225,7 +234,6 @@ async fn removal_cuts_open_streams_everywhere() {
             .expect("still open from b"),
         Ok(1..)
     ));
-    assert!(t.elapsed() < Duration::from_secs(5));
     assert_eq!(version(&b), (4, 2));
     assert!(x.node.open("pc", port).await.is_err());
     assert!(x.node.open("b", port).await.is_err());
@@ -581,4 +589,138 @@ async fn owner_password_guards_invites_and_removals() {
     a.node.invite(right).await.unwrap();
     a.node.remove("b", right).await.unwrap();
     assert_eq!(version(&a), (3, 1));
+}
+
+/// Sends numbered bytes through an echo and does something halfway.
+async fn halfway(b: &Pc, port: u16, what: impl AsyncFnOnce()) -> std::io::Result<bool> {
+    let (mut r, mut w) = tokio::io::split(b.node.open("pc", port).await.unwrap());
+    let data: Vec<u8> = (0..6_000_000u32).map(|i| (i % 251) as u8).collect();
+    let sent = data.clone();
+    let up = tokio::spawn(async move {
+        w.write_all(&sent).await?;
+        w.shutdown().await
+    });
+    let mut got = vec![0; 2_000_000];
+    r.read_exact(&mut got).await?;
+    what().await;
+    r.read_to_end(&mut got).await?;
+    up.await.unwrap()?;
+    Ok(got == data)
+}
+fn drop_links(p: &Pc) {
+    for l in lock(&p.node.0.links).iter() {
+        l.close();
+    }
+}
+
+#[tokio::test]
+async fn a_transfer_survives_broken_links() {
+    let hub = Hub::default();
+    let (a, _) = owner(&hub).await;
+    let b = join(&hub, &a.node, "b").await;
+    let port = echo().await;
+    a.node.expose(port).unwrap();
+    // cut from either side, and again before things settle
+    let r = halfway(&b, port, async || {
+        drop_links(&b);
+        sleep(Duration::from_millis(60)).await;
+        drop_links(&a);
+        sleep(Duration::from_millis(5)).await;
+        drop_links(&b);
+    });
+    assert!(r.await.unwrap(), "bytes lost, repeated or out of order");
+    // nothing is left behind
+    eventually("streams forgotten", || {
+        lock(&a.node.0.sessions).is_empty() && lock(&b.node.0.sessions).is_empty()
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_path_that_goes_silent_is_replaced() {
+    let hub = Hub::default();
+    let (a, _) = owner(&hub).await;
+    let b = join(&hub, &a.node, "b").await;
+    let port = echo().await;
+    a.node.expose(port).unwrap();
+    let r = halfway(&b, port, async || {
+        a.net.hole.send_replace(());
+        b.net.hole.send_replace(());
+    });
+    let r = timeout(Duration::from_secs(20), r).await;
+    assert!(r.expect("stuck").unwrap());
+}
+
+#[tokio::test]
+async fn a_paused_stream_does_not_outlive_its_permission() {
+    let hub = Hub::default();
+    let (a, _) = owner(&hub).await;
+    let b = join(&hub, &a.node, "b").await;
+    let (one, two) = (echo().await, echo().await);
+    a.node.expose(one).unwrap();
+    a.node.expose(two).unwrap();
+    let mut s1 = b.node.open("pc", one).await.unwrap();
+    let mut s2 = b.node.open("pc", two).await.unwrap();
+    assert!(works(&mut s1).await && works(&mut s2).await);
+    // b is unreachable, its streams wait. Meanwhile one service is withdrawn
+    b.net.online.send_replace(false);
+    a.net.online.send_replace(false);
+    drop_links(&b);
+    drop_links(&a);
+    a.node.unexpose(one).unwrap();
+    eventually("hung up on the service", || {
+        lock(&a.node.0.sessions).len() == 1
+    })
+    .await;
+    b.net.online.send_replace(true);
+    a.net.online.send_replace(true);
+    assert!(!works(&mut s1).await);
+    assert!(works(&mut s2).await, "the other one is not affected");
+    // a cut never looks like a normal end
+    assert!(s1.read(&mut [0; 1]).await.is_err());
+}
+
+#[tokio::test]
+async fn nobody_can_take_over_a_stream() {
+    let hub = Hub::default();
+    let (a, _) = owner(&hub).await;
+    let b = join(&hub, &a.node, "b").await;
+    let c = join(&hub, &a.node, "c").await;
+    let port = echo().await;
+    a.node.expose(port).unwrap();
+    let mut s = b.node.open("pc", port).await.unwrap();
+    assert!(works(&mut s).await);
+    let (id, name) = (
+        a.node.0.me,
+        lock(&b.node.0.sessions).keys().next().unwrap().1,
+    );
+    // c knows the name of b's stream, and that is not enough
+    let r = c.node.ask_stream(&id, port, name, Some(4)).await;
+    assert!(r.err().unwrap().to_string().contains("was lost"));
+    // nor does it work on another port, or with bytes that do not exist
+    assert!(
+        b.node
+            .ask_stream(&id, port + 1, name, Some(4))
+            .await
+            .is_err()
+    );
+    assert!(works(&mut s).await);
+    let (_link, _) = b.node.ask_stream(&id, port, name, Some(999)).await.unwrap();
+    assert!(!works(&mut s).await);
+}
+
+#[tokio::test]
+async fn who_stops_reading_frees_the_other_side() {
+    let hub = Hub::default();
+    let (a, _) = owner(&hub).await;
+    let b = join(&hub, &a.node, "b").await;
+    let port = echo().await;
+    a.node.expose(port).unwrap();
+    let mut s = b.node.open("pc", port).await.unwrap();
+    s.write_all(&[7; 900_000]).await.unwrap();
+    drop(s);
+    eventually("streams forgotten", || {
+        lock(&a.node.0.sessions).is_empty() && lock(&b.node.0.sessions).is_empty()
+    })
+    .await;
 }

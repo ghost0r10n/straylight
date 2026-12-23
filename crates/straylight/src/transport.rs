@@ -44,12 +44,15 @@ pub(crate) mod fake {
     pub struct FakeNet {
         pub hub: Hub,
         pub online: watch::Sender<bool>,
+        /// each change makes the calls already made go silent, without closing them
+        pub hole: watch::Sender<()>,
     }
     impl FakeNet {
         pub fn new(hub: &Hub) -> Arc<Self> {
             Arc::new(Self {
                 hub: hub.clone(),
                 online: watch::Sender::new(true),
+                hole: watch::Sender::new(()),
             })
         }
     }
@@ -71,7 +74,15 @@ pub(crate) mod fake {
                 if stop.is_cancelled() || !allowed.borrow().contains(&discovery.x25519_public()) {
                     return Err(off());
                 }
-                let (a, b) = tokio::io::duplex(1 << 16);
+                let (a, mut near) = tokio::io::duplex(1 << 16);
+                let (mut far, b) = tokio::io::duplex(1 << 16);
+                let mut hole = self.hole.subscribe();
+                tokio::spawn(async move {
+                    tokio::select! {
+                        _ = tokio::io::copy_bidirectional(&mut near, &mut far) => {}
+                        Ok(()) = hole.changed() => std::future::pending().await,
+                    }
+                });
                 tx.send(Box::new(b)).await.map_err(|_| off())?;
                 Ok(Box::new(a) as BoxIo)
             })

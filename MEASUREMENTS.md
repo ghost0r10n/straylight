@@ -85,3 +85,23 @@ Runs not completed in time: 2 file rounds with Arti, 2 combinations of the cross
 | With the address | Out: Tor does not reveal how to reach it |
 | With the address and a stolen Tor key | Out: reaches the service, which closes without answering |
 | Removed device, with all its old keys | Out: 0 entries out of 5 for each Tor |
+
+## Stalled downloads (23 December 2026, version 0.3.0)
+`e2e/stalls.py`: 3 MB downloads over real Tor, a new path each time, all with the full defence.
+
+| Version | Downloads | Lost | Typical speed |
+|---|---|---|---|
+| 0.2.0, alone | 84 | 1 | 0.27 MB/s |
+| 0.2.0, side by side with 0.3.0 | 63 | 1 | 0.27 MB/s |
+| 0.3.0 | 63 | 0 | 0.25 MB/s |
+
+Too few to prove anything by themselves. What the two lost ones showed: the path was poor, then went silent without being closed; 0.2.0 took up to 75 s to notice and dropped the download with the link. The "3 out of 30" seen earlier were probably slow paths hitting that test's 60 s limit.
+
+`e2e/drop.sh` makes it happen every time: the network goes away in the middle of an 8 MB download, over real Tor.
+
+| Network off for | 0.2.0 | 0.3.0 |
+|---|---|---|
+| 20 s | broken at 2.1 MB | intact, resumed by itself |
+| 45 s | broken at 2.2 MB | intact, resumed by itself |
+
+One run for each case. The full test (`e2e/tor-test.sh`) passes on 0.3.0: about 33,000 packets, no destination outside Tor.
