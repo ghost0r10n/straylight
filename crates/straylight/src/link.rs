@@ -107,6 +107,10 @@ impl Link {
             .unwrap_or_else(PoisonError::into_inner)
             .elapsed()
     }
+    #[cfg(test)]
+    pub fn carried(&self) -> u64 {
+        self.moved.load(Relaxed)
+    }
     pub fn is_extra(&self) -> bool {
         self.extra.load(Relaxed)
     }

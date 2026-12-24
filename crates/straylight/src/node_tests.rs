@@ -753,7 +753,6 @@ async fn big_transfers_use_more_paths() {
     assert!(works(&mut s).await);
     sleep(Duration::from_millis(200)).await;
     assert_eq!((lanes(&a), lanes(&b)), (0, 0));
-    let t = Instant::now();
     assert!(
         halfway(&b, port, async || {
             assert_eq!((lanes(&a), lanes(&b)), (3, 3));
@@ -761,7 +760,14 @@ async fn big_transfers_use_more_paths() {
         .await
         .unwrap()
     );
-    let four = t.elapsed();
+    // bytes and not seconds: on a slow computer the processor is the limit
+    let all: Vec<_> = lock(&b.node.0.links).iter().cloned().collect();
+    let total: u64 = all.iter().map(|l| l.carried()).sum();
+    let extra = all.iter().filter(|l| l.is_extra());
+    for l in extra {
+        let share = l.carried() * 100 / total;
+        assert!(share >= 10, "an extra path carried only {share}%");
+    }
     // the other streams stay on the main path and still work
     assert!(works(&mut s).await);
     let main = b.node.live(&a.node.0.me).unwrap();
@@ -770,13 +776,11 @@ async fn big_transfers_use_more_paths() {
     for l in b.node.extra(&a.node.0.me) {
         l.close();
     }
-    let t = Instant::now();
     assert!(
         halfway(&b, port, async || assert_eq!(lanes(&b), 0))
             .await
             .unwrap()
     );
-    assert!(four < t.elapsed() / 2, "{four:?} {:?}", t.elapsed());
 }
 
 #[tokio::test]
