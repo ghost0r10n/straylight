@@ -40,4 +40,4 @@ jobs:
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" out/* --prerelease --title "Straylight $GITHUB_REF_NAME" --notes "Test version. No outside expert has reviewed its security yet. Update all your devices together - 0.3 cannot use services of 0.2, nor the other way round."
+        run: gh release create "$GITHUB_REF_NAME" out/* --prerelease --title "Straylight $GITHUB_REF_NAME" --notes "Test version. No outside expert has reviewed its security yet. Big files now travel over up to four Tor paths at once, about twice as fast. Works together with 0.3; the speed needs 0.4 on both devices."

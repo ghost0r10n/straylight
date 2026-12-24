@@ -13,6 +13,8 @@ Few samples, one home connection: take the values as **indicative**. Tor changes
 
 Four paths won 13 times out of 14. The first 5 MB take as long as before (about 8 s): an extra path takes 4 s to open, up to 13. The target speed of 1 MB/s is met on 20 MB, not on 10. An earlier series with a nearly final version gave 0.60 and 1.20 MB/s, with one download out of 15 lost: the only link broke a minute after the invite (see "Still open" in DESIGN).
 
+**A very big file:** 500 MB in 269 s, 1.86 MB/s, intact. Three extra paths opened in all, none lost; at most 57 MB of memory on each side. One run only.
+
 **Is sending late pieces again worth it?** Without it, and with a fixed allowance for each path: 1.11 MB/s and 63 s at worst in the same rounds, which is too close to tell. In a simulation with 200 transfers for each method, where one path crawls and one may die: 28 s against 40 s typically, 71 s against 99 s at worst. With well-behaved paths there is no real difference.
 
 **Also checked:** full test (`e2e/tor-test.sh`) passed, 40,193 packets, no destination outside Tor; network off for 20 s in the middle of a download, file intact; 0.4.0 and 0.3.0 together, both ways, files intact.
