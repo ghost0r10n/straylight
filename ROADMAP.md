@@ -20,6 +20,8 @@ Video, version 0.3.0, ready-made files.
 - Encrypted copies on several devices, so an app carries on when one of them is switched off.
 - Join with a phrase, besides the QR and the code.
 
+Started: a signed notebook that every device keeps a copy of (`crates/group`), tried with four pretend devices over real Tor. Encrypting the copies on disk, photos, and the phrase are still to do.
+
 **Done when** any one device can be switched off and the others carry on.
 
 ## 4. The first app: a group chat for Android

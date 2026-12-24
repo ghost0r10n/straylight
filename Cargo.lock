@@ -609,6 +609,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "chat"
+version = "0.4.0"
+dependencies = [
+ "anyhow",
+ "axum",
+ "serde",
+ "straylight",
+ "straylight-group",
+ "tempfile",
+ "tokio",
+ "tracing-subscriber",
+]
+
+[[package]]
 name = "chrono"
 version = "0.4.46"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4110,6 +4124,22 @@ dependencies = [
  "tracing",
  "yamux",
  "zeroize",
+]
+
+[[package]]
+name = "straylight-group"
+version = "0.4.0"
+dependencies = [
+ "data-encoding",
+ "getrandom 0.3.4",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "straylight",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "tracing",
 ]
 
 [[package]]

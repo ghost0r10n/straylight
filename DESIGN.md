@@ -55,6 +55,19 @@ A big file is cut into numbered pieces that travel over up to four links between
 
 **What it costs.** Each path crosses other relays, so a few more of them see that something is going through, though not who or what. All paths enter Tor from the same place. Tor's own study of using several paths (proposal 329) warns that this may help someone who watches both ends to match them. A registered device could already make us open paths by connecting again and again, so for that attack nothing new is given away. This is our reading, not a proof: an outside review should look at it. Whoever prefers discretion to speed uses `--paths 1`.
 
+## The group's notebook
+`crates/group` keeps a chat, or any short texts, on every device of a network, with no central computer. It sits on top of the library and adds no cryptography: Ed25519 signatures from the same keys, SHA-256 fingerprints.
+
+- **One chain for each author.** Every page has a number, the fingerprint of the page before it and of its own content, and how far its author had read the others. A page cannot be changed, dropped or slipped in without it showing. The content is kept apart from its fingerprint, so one day it can be deleted without breaking the chain.
+- **Passing it on.** Two devices that meet say how far they have got with each author, and send only what the other lacks, whoever wrote it. So a message arrives even if its author is off, as long as somebody got it.
+- **Who enters** reads only what comes after its welcome, a page the owner signs. It shows that page to whoever has not heard of it yet. **Who leaves** gets nothing more; the owner signs up to which page its words are good.
+- **Two stories.** Whoever signs two different pages with the same number leaves a proof anyone can check. Devices that notice pass the proof on, stop passing on that author's pages, and mark its words. It is not prevented, it is found out, and only when the people who were told different things meet, directly or through others.
+- **Order.** By the authors' clocks, but an answer never comes before what its author had read. Everybody with the same pages sees the same order. A wrong clock can put a message in the wrong place.
+- **Power cuts.** A page is on disk before anyone hears of it. Half a line at the end of the file is dropped at the next start.
+- **Old copies.** After a start nothing is signed until another device is met, which first gives back our own lost pages. If that device lacks them too, putting back an old copy of the folder looks like telling two stories: that device has to be removed and invited again.
+
+**Limits.** Two devices must be on together now and then. If a device leaves before the owner got its last messages, those stay marked as doubtful, or are lost. A message written before somebody entered, but which the owner had not seen yet, can reach the newcomer. The notebook is a file only the user can read, but it is not encrypted, like the keys. Everybody calls everybody: fine for about ten devices, not measured beyond four. Each author can fill 64 MB, then has to stop: nothing is deleted yet. Text only.
+
 ## Failures
 | What happens | Effect |
 |---|---|

@@ -912,3 +912,37 @@ async fn a_quiet_stream_gives_its_lanes_back() {
     // and the stream is still fine
     assert!(works(&mut s).await);
 }
+
+#[tokio::test]
+async fn a_channel_inside_the_program() {
+    let hub = Hub::default();
+    let (a, _) = owner(&hub).await;
+    let mut b = join(&hub, &a.node, "b").await;
+    let mut inbound = a.node.accept_on(1).unwrap();
+    assert!(a.node.accept_on(1).is_err() && a.node.expose(1).is_err());
+    let mut s = b.node.open("pc", 1).await.unwrap();
+    let (who, mut t) = inbound.next().await.unwrap();
+    // the program knows who is calling, and can check what they sign
+    let caller = a.node.devices().into_iter().find(|d| d.id == who).unwrap();
+    assert_eq!((caller.name.as_str(), caller.this), ("b", false));
+    let signed = b.node.pen().sign("test", "hello".into());
+    assert_eq!(signed.text(&caller.sign, "test").unwrap(), "hello");
+    assert!(signed.text(&caller.sign, "other").is_err());
+    assert!(
+        signed.verify(&caller.sign, "app/test").is_ok()
+            && signed.verify(&caller.sign, "list").is_err()
+    );
+    s.write_all(b"ping").await.unwrap();
+    let mut got = [0; 4];
+    t.read_exact(&mut got).await.unwrap();
+    assert_eq!(&got, b"ping");
+    // whoever is removed is cut off here too
+    a.node.remove("b", None).await.unwrap();
+    assert!(t.read_exact(&mut got).await.is_err());
+    // once dropped, the channel is closed and the folder can be used again
+    drop(inbound);
+    eventually("closed", || lock(&a.node.0.inside).is_empty()).await;
+    a.node.expose(1).unwrap();
+    let _again = b.node.accept_on(1).unwrap();
+    b.restart().await;
+}

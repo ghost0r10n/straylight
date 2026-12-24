@@ -100,7 +100,7 @@ impl<'de> Deserialize<'de> for Key {
 
 /// Signed text. The exact text is signed, prefixed by the purpose of the signature.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) struct Signed {
+pub struct Signed {
     pub body: String,
     sig: String,
 }
@@ -108,14 +108,14 @@ impl Signed {
     fn message(purpose: &str, body: &str) -> Vec<u8> {
         [b"straylight/1/", purpose.as_bytes(), b"\0", body.as_bytes()].concat()
     }
-    pub fn new(seed: &Seed, purpose: &str, body: String) -> Self {
+    pub(crate) fn new(seed: &Seed, purpose: &str, body: String) -> Self {
         let sig = seed.signer().sign(&Self::message(purpose, &body));
         Self {
             sig: BASE32_NOPAD.encode(&sig.to_bytes()),
             body,
         }
     }
-    pub fn verify(&self, by: &Key, purpose: &str) -> Result<&str> {
+    pub(crate) fn verify(&self, by: &Key, purpose: &str) -> Result<&str> {
         let bad = Error::Security("invalid signature");
         let Ok(sig) = BASE32_NOPAD.decode(self.sig.as_bytes()) else {
             return Err(bad);
@@ -130,6 +130,32 @@ impl Signed {
             Ok(()) => Ok(&self.body),
             Err(_) => Err(bad),
         }
+    }
+}
+
+/// Signs what an app writes, in the name of a device. These signatures can never be
+/// taken for the ones Straylight uses for itself.
+#[derive(Clone, Debug)]
+pub struct Pen(Seed);
+impl Pen {
+    /// A pen that belongs to no device, for tests.
+    pub fn generate() -> Self {
+        Self(Seed::generate())
+    }
+    pub(crate) fn of(seed: &Seed) -> Self {
+        Self(seed.clone())
+    }
+    pub fn key(&self) -> Key {
+        self.0.sign_public()
+    }
+    pub fn sign(&self, purpose: &str, body: String) -> Signed {
+        Signed::new(&self.0, &format!("app/{purpose}"), body)
+    }
+}
+impl Signed {
+    /// The text, if `by` really signed it with a [`Pen`] for this purpose.
+    pub fn text(&self, by: &Key, purpose: &str) -> Result<&str> {
+        self.verify(by, &format!("app/{purpose}"))
     }
 }
 

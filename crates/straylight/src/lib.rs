@@ -21,6 +21,9 @@ mod tor;
 mod transport;
 
 pub use error::{Error, Result};
-pub use keys::DeviceId;
-pub use node::{Candidate, DeviceStatus, Exposure, Forward, Invitation, NetworkStatus, Node};
+pub use keys::{DeviceId, Key, Pen, Signed};
+pub use node::{
+    Candidate, Changes, Device, DeviceStatus, Exposure, Forward, Incoming, Invitation,
+    NetworkStatus, Node,
+};
 pub use resume::Stream;

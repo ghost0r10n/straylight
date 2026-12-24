@@ -115,8 +115,10 @@ cargo run --release -p demo      # then open http://127.0.0.1:7777
 ```
 To open it from another device, add a port and this computer's address on your VPN: `cargo run --release -p demo -- 7777 ADDRESS`. Anyone who can reach that address can press the buttons.
 
+A group chat with no central computer, among four pretend devices (an early trial, page in Italian): `cargo run --release -p chat`.
+
 ## For developers
-The library is in `crates/straylight`, the command in `crates/stray`. Choices and limits are in [DESIGN.md](DESIGN.md). What comes next is in [ROADMAP.md](ROADMAP.md).
+The library is in `crates/straylight`, the command in `crates/stray`, the shared notebook for groups in `crates/group`. Choices and limits are in [DESIGN.md](DESIGN.md). What comes next is in [ROADMAP.md](ROADMAP.md).
 ```
 nix-shell                      # or Rust 1.92+, pasta, tcpdump
 cargo test                     # fast, without Tor

@@ -6,7 +6,7 @@ use crate::invite::{self, Hello, Joined, Secret, Verdict};
 use crate::keys::{DeviceId, DeviceKeys, OwnerKey, Seed, Signed, from_code, to_code};
 use crate::link::{Link, Stream as Raw};
 use crate::resume::{self, MAX_LANES, RESUME_FOR, Stream};
-use crate::roster::{Device, MAX_DEVICES, Mode, Roster, SignedRoster, check_name, now};
+use crate::roster::{Device as Entry, MAX_DEVICES, Mode, Roster, SignedRoster, check_name, now};
 use crate::store::Store;
 use crate::transport::{Listener, Transport};
 use crate::{local, tor::Tor};
@@ -91,6 +91,38 @@ pub struct DeviceStatus {
     pub this: bool,
     pub owner: bool,
     pub connected: bool,
+}
+/// A device of the network, for programs.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Device {
+    pub id: DeviceId,
+    pub name: String,
+    /// checks what the device signs with its [`crate::Pen`]
+    pub sign: crate::keys::Key,
+    pub owner: bool,
+    pub this: bool,
+}
+/// Streams that arrive on a channel opened with [`Node::accept_on`].
+pub struct Incoming {
+    streams: mpsc::Receiver<(DeviceId, Stream)>,
+    _open: DropGuard,
+}
+impl Incoming {
+    /// The next one, with the device it comes from. `None` when the node stops.
+    pub async fn next(&mut self) -> Option<(DeviceId, Stream)> {
+        self.streams.recv().await
+    }
+}
+/// Tells when it is worth looking again at the devices or trying to call them.
+pub struct Changes {
+    list: watch::Receiver<Arc<Roster>>,
+    links: watch::Receiver<()>,
+}
+impl Changes {
+    /// Returns when the list changes or a link comes up. False when the node is gone.
+    pub async fn next(&mut self) -> bool {
+        tokio::select! { r = self.list.changed() => r.is_ok(), r = self.links.changed() => r.is_ok() }
+    }
 }
 /// The state to show to people.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -179,6 +211,8 @@ struct Inner {
     settings: Mutex<Settings>,
     links: Mutex<Vec<Arc<Link>>>,
     sessions: Mutex<HashMap<(DeviceId, StreamId), Session>>,
+    /// channels that end inside this program
+    inside: Mutex<HashMap<u16, mpsc::Sender<(DeviceId, Stream)>>>,
     /// fires when a link comes up, whichever side started it
     arrived: watch::Sender<()>,
     dialing: Mutex<HashMap<DeviceId, Arc<AsyncMutex<()>>>>,
@@ -232,8 +266,8 @@ async fn still_alive(l: &Link) -> bool {
     };
     tokio::select! { r = ping => matches!(r, Ok(Reply::Ok)), () = silence => false }
 }
-fn describe(name: &str, k: &DeviceKeys) -> Device {
-    Device {
+fn describe(name: &str, k: &DeviceKeys) -> Entry {
+    Entry {
         name: name.into(),
         id: k.device.x25519_public(),
         discovery: k.discovery.x25519_public(),
@@ -478,6 +512,7 @@ impl Node {
             settings: Mutex::new(settings),
             links: Mutex::default(),
             sessions: Mutex::default(),
+            inside: Mutex::default(),
             arrived: watch::Sender::new(()),
             dialing: Mutex::default(),
             paths: AtomicUsize::new(MAX_LANES),
@@ -574,6 +609,65 @@ impl Node {
             forwards: s.forwards,
         }
     }
+    // ---------- for programs ----------
+
+    /// The devices of the network, this one included.
+    pub fn devices(&self) -> Vec<Device> {
+        let r = self.roster();
+        let device = |d: &Entry| Device {
+            id: d.id,
+            name: d.name.clone(),
+            sign: d.sign,
+            owner: d.id == r.owner_device,
+            this: d.id == self.0.me,
+        };
+        r.devices.iter().map(device).collect()
+    }
+    pub fn changes(&self) -> Changes {
+        Changes {
+            list: self.0.roster.subscribe(),
+            links: self.0.arrived.subscribe(),
+        }
+    }
+    /// The name of the network that cannot be faked or repeated.
+    pub fn network(&self) -> String {
+        self.roster().network.clone()
+    }
+    /// The folder of this network, private to the user: apps can keep files here.
+    pub fn folder(&self) -> &Path {
+        self.0.store.dir()
+    }
+    pub fn pen(&self) -> crate::keys::Pen {
+        crate::keys::Pen::of(&self.0.keys.sign)
+    }
+    /// Like a service, but it ends inside this program: no port on this computer, so
+    /// other programs cannot get in. Every device of the network can. It closes when
+    /// the result is dropped.
+    pub fn accept_on(&self, port: u16) -> Result<Incoming> {
+        let exposed = |s: &Settings| s.exposed.iter().any(|e| e.port == port);
+        let (tx, streams) = mpsc::channel(16);
+        {
+            let mut all = lock(&self.0.inside);
+            if all.contains_key(&port) || exposed(&lock(&self.0.settings)) {
+                return user(format!("port {port} is already in use"));
+            }
+            all.insert(port, tx);
+        }
+        let open = CancellationToken::new();
+        let (me, over) = (self.clone(), open.clone());
+        // not `spawn`: it has to tidy up even while stopping
+        let stop = self.0.stop.clone();
+        tokio::spawn(async move {
+            tokio::select! { () = over.cancelled() => {}, () = stop.cancelled() => {} }
+            lock(&me.0.inside).remove(&port);
+            me.cut_forbidden();
+        });
+        Ok(Incoming {
+            streams,
+            _open: open.drop_guard(),
+        })
+    }
+
     /// Creates an invite: it works once and expires in ten minutes.
     /// If a password is needed and missing, returns [`Error::PasswordNeeded`].
     pub async fn invite(&self, password: Option<&str>) -> Result<Invitation> {
@@ -638,6 +732,9 @@ impl Node {
         if port == 0 {
             return user("port 0 is not valid");
         }
+        if lock(&self.0.inside).contains_key(&port) {
+            return user(format!("port {port} is already in use"));
+        }
         let new = Service { port, only };
         self.settings(|s| {
             s.exposed.retain(|e| e.port != port);
@@ -661,10 +758,11 @@ impl Node {
     }
     fn allowed(&self, port: u16, id: &DeviceId) -> bool {
         self.roster().device(id).is_some()
-            && lock(&self.0.settings)
-                .exposed
-                .iter()
-                .any(|e| e.port == port && e.allows(id))
+            && (lock(&self.0.inside).contains_key(&port)
+                || lock(&self.0.settings)
+                    .exposed
+                    .iter()
+                    .any(|e| e.port == port && e.allows(id)))
     }
     /// Links and streams that are already open must not outlive a revoked
     /// permission, not even streams that are waiting for a new link.
@@ -966,7 +1064,7 @@ impl Node {
         *s = new;
         Ok(())
     }
-    async fn add(&self, d: Device, address: Signed, owner: &Seed) -> Result<()> {
+    async fn add(&self, d: Entry, address: Signed, owner: &Seed) -> Result<()> {
         let _guard = self.0.updating.lock().await;
         let r = self.roster();
         let mut all = r.devices.clone();
@@ -1421,6 +1519,16 @@ impl Node {
                     let why = "the connection was lost".to_owned();
                     return channel::send(&mut s, &Reply::Denied(why)).await;
                 }
+                let inside = lock(&self.0.inside).get(&port).cloned();
+                if let Some(program) = inside {
+                    let (stream, handle, work) = resume::stream();
+                    self.keep_stream(peer, id, Some(port), handle.clone(), work);
+                    channel::send(&mut s, &Reply::Open(0)).await?;
+                    handle.attach(s, got).await?;
+                    // if the program is too busy the stream is dropped, that is, closed
+                    let _ = program.try_send((peer, stream));
+                    return Ok(());
+                }
                 let Ok(mut tcp) = local::connect(port).await else {
                     let why = format!("the service on port {port} is off");
                     return channel::send(&mut s, &Reply::Denied(why)).await;
@@ -1585,7 +1693,7 @@ impl Invitation {
             Err(_) => return user("the invite expired before anyone used it"),
         };
         let (number, h) = invite::owner(&mut channel).await?;
-        let device = Device {
+        let device = Entry {
             name: h.name,
             id: channel.peer,
             discovery: h.discovery,
@@ -1623,7 +1731,7 @@ impl Invitation {
 pub struct Candidate {
     node: Node,
     owner: Seed,
-    device: Device,
+    device: Entry,
     address: Signed,
     number: String,
     channel: InviteChannel,
