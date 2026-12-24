@@ -5,15 +5,16 @@ use crate::error::{Error, Result, user};
 use crate::invite::{self, Hello, Joined, Secret, Verdict};
 use crate::keys::{DeviceId, DeviceKeys, OwnerKey, Seed, Signed, from_code, to_code};
 use crate::link::{Link, Stream as Raw};
-use crate::resume::{self, RESUME_FOR, Stream};
+use crate::resume::{self, MAX_LANES, RESUME_FOR, Stream};
 use crate::roster::{Device, MAX_DEVICES, Mode, Roster, SignedRoster, check_name, now};
 use crate::store::Store;
 use crate::transport::{Listener, Transport};
 use crate::{local, tor::Tor};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
+use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 use tokio::io::copy_bidirectional;
@@ -53,6 +54,22 @@ const ABANDONED: Duration = Duration::from_secs(180);
 /// Streams a single device can have open towards us.
 const MAX_STREAMS: usize = 256;
 const IDLE: Duration = Duration::from_secs(180);
+/// A transfer is big once this much has gone through without a pause.
+const BIG: u64 = 512 * 1024;
+const LOOK_AT_TRANSFER: Duration = Duration::from_millis(if cfg!(test) { 20 } else { 250 });
+/// A transfer that has gone on for this long needs help even if it is not big yet:
+/// it is on a slow path.
+const SLOW: Duration = Duration::from_millis(if cfg!(test) { 300 } else { 4000 });
+/// The count starts again this often: a trickle that never ends is not a big transfer.
+const COUNT_FOR: Duration = Duration::from_millis(if cfg!(test) { 1000 } else { 12_000 });
+/// Extra paths we open towards a device in one hour. Every path shows a few more
+/// relays that we exist: whoever sends us data must not be able to make us open many.
+const EXTRA_PER_HOUR: usize = 24;
+/// After extra paths could not be opened: doubles each time, so that a device that
+/// is hard to reach does not use up the hour's worth in a few seconds.
+const EXTRA_RETRY: Duration = Duration::from_millis(if cfg!(test) { 500 } else { 15_000 });
+/// Streams with several lanes a single device can have towards us: they use more memory.
+const MAX_WIDE: usize = 8;
 
 /// A service on another device, opened on 127.0.0.1.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -126,6 +143,13 @@ enum Request {
         again: bool,
     },
     Ping,
+    /// One more lane for a stream that exists. Version 0.3.0 does not know this one:
+    /// it hangs up, and we stay on a single path.
+    Lane {
+        port: u16,
+        id: StreamId,
+        got: u64,
+    },
 }
 type StreamId = [u8; 16];
 /// A stream towards another device, or from it to one of our services.
@@ -158,6 +182,15 @@ struct Inner {
     /// fires when a link comes up, whichever side started it
     arrived: watch::Sender<()>,
     dialing: Mutex<HashMap<DeviceId, Arc<AsyncMutex<()>>>>,
+    /// how many paths a big transfer may use, the first included
+    paths: AtomicUsize,
+    dialing_extra: Mutex<HashMap<DeviceId, Arc<AsyncMutex<()>>>>,
+    /// when we opened extra paths, towards whom
+    opened: Mutex<HashMap<DeviceId, Vec<Instant>>>,
+    /// how many times in a row that failed
+    extra_failures: Mutex<HashMap<DeviceId, u32>>,
+    /// devices whose version only knows one path
+    narrow: Mutex<HashSet<DeviceId>>,
     /// known addresses, ours included
     book: Mutex<BTreeMap<DeviceId, Address>>,
     mine: Mutex<Mine>,
@@ -447,6 +480,11 @@ impl Node {
             sessions: Mutex::default(),
             arrived: watch::Sender::new(()),
             dialing: Mutex::default(),
+            paths: AtomicUsize::new(MAX_LANES),
+            dialing_extra: Mutex::default(),
+            opened: Mutex::default(),
+            extra_failures: Mutex::default(),
+            narrow: Mutex::default(),
             acked: Mutex::default(),
             listeners: Mutex::default(),
             forwards: Mutex::default(),
@@ -489,6 +527,12 @@ impl Node {
     }
 
     // ---------- things a person asks for ----------
+
+    /// How many Tor paths a big transfer may use at once, from 1 to 4 (the default).
+    /// One is slower and shows a little less of this device to the network.
+    pub fn set_paths(&self, n: usize) {
+        self.0.paths.store(n.clamp(1, MAX_LANES), Relaxed);
+    }
 
     pub fn status(&self) -> NetworkStatus {
         let (r, s) = (self.roster(), lock(&self.0.settings).clone());
@@ -713,9 +757,13 @@ impl Node {
         let me = self.clone();
         let over = handle.cut.clone();
         self.spawn(async move {
-            let _ = over
-                .run_until_cancelled(me.reattach(id, port, name, handle))
-                .await;
+            let both = async {
+                tokio::join!(
+                    me.widen(id, port, name, handle.clone()),
+                    me.reattach(id, port, name, handle.clone())
+                )
+            };
+            let _ = over.run_until_cancelled(both).await;
         });
         Ok(stream)
     }
@@ -785,6 +833,113 @@ impl Node {
                 sleep(RETRY_MIN / 5).await;
             }
         }
+    }
+
+    /// Gives a stream more lanes while a lot is going through.
+    async fn widen(&self, id: DeviceId, port: u16, name: StreamId, h: resume::Handle) {
+        let mut lanes: Vec<(Arc<Link>, CancellationToken)> = vec![];
+        let (mut start, mut since) = (h.moved(), Instant::now());
+        loop {
+            sleep(LOOK_AT_TRANSFER).await;
+            let (moved, t) = (h.moved() - start, since.elapsed());
+            if moved == 0 || t > COUNT_FOR {
+                (start, since) = (start + moved, Instant::now());
+            }
+            let big = moved >= BIG || (moved >= BIG / 4 && t > SLOW);
+            let want = self.0.paths.load(Relaxed) - 1;
+            lanes.retain(|(_, over)| !over.is_cancelled());
+            if !big || lanes.len() >= want || lock(&self.0.narrow).contains(&id) {
+                continue;
+            }
+            self.open_extra(&id, want);
+            for link in self.extra(&id) {
+                if lanes.len() >= want || lanes.iter().any(|(l, _)| Arc::ptr_eq(l, &link)) {
+                    continue;
+                }
+                // they may answer on every lane before we hear that they agree
+                h.accept_wide();
+                let q = Request::Lane {
+                    port,
+                    id: name,
+                    got: h.got(),
+                };
+                match self.ask_on(&link, &q).await {
+                    Ok((s, Reply::Open(theirs))) => {
+                        h.go_wide();
+                        match h.attach_extra(s, theirs, true).await {
+                            Ok(over) => lanes.push((link, over)),
+                            Err(_) => return,
+                        }
+                    }
+                    Ok(_) => return, // they would rather not
+                    Err(e) => {
+                        tracing::debug!("no extra lane: {e}");
+                        if link.is_open() {
+                            lock(&self.0.narrow).insert(id);
+                            link.close();
+                        }
+                    }
+                }
+            }
+        }
+    }
+    fn extra(&self, id: &DeviceId) -> Vec<Arc<Link>> {
+        let mut links = lock(&self.0.links);
+        links.retain(|l| l.is_open());
+        let ours = |l: &&Arc<Link>| l.peer == *id && l.dialed && l.is_extra();
+        links.iter().filter(ours).cloned().collect()
+    }
+    /// Opens the missing extra paths in the background, within the hourly limit.
+    fn open_extra(&self, id: &DeviceId, want: usize) {
+        let line = {
+            let mut d = lock(&self.0.dialing_extra);
+            d.entry(*id).or_default().clone()
+        };
+        let Ok(busy) = line.try_lock_owned() else {
+            return; // already at it
+        };
+        let missing = {
+            let mut opened = lock(&self.0.opened);
+            let o = opened.entry(*id).or_default();
+            o.retain(|t| t.elapsed() < Duration::from_secs(3600));
+            let n = want
+                .saturating_sub(self.extra(id).len())
+                .min(EXTRA_PER_HOUR.saturating_sub(o.len()));
+            o.extend(std::iter::repeat_n(Instant::now(), n));
+            n
+        };
+        if missing == 0 {
+            return;
+        }
+        let (me, id) = (self.clone(), *id);
+        self.spawn(async move {
+            let _busy = busy;
+            let calls = (0..missing).map(|_| async {
+                let t = Instant::now();
+                let io = me.call(&id).await?;
+                tracing::debug!("extra path ready in {:.1?}", t.elapsed());
+                me.register(io, id, true, true)
+            });
+            let mut failed = 0;
+            for r in futures::future::join_all(calls).await {
+                if let Err(e) = r {
+                    tracing::debug!("extra path: {e}");
+                    failed += 1;
+                }
+            }
+            let wait = {
+                let mut all = lock(&me.0.extra_failures);
+                if failed < missing {
+                    all.remove(&id);
+                    return;
+                }
+                let n = all.entry(id).or_insert(0u32);
+                *n = (*n + 1).min(6);
+                EXTRA_RETRY * 2u32.pow(*n - 1)
+            };
+            // nobody else tries in the meantime
+            sleep(wait).await;
+        });
     }
 
     // ---------- device list ----------
@@ -1094,7 +1249,11 @@ impl Node {
     fn live(&self, id: &DeviceId) -> Option<Arc<Link>> {
         let mut links = lock(&self.0.links);
         links.retain(|l| l.is_open());
-        links.iter().rev().find(|l| l.peer == *id).cloned()
+        links
+            .iter()
+            .rev()
+            .find(|l| l.peer == *id && !l.is_extra())
+            .cloned()
     }
     /// The link to a device. The first to come up wins: our call,
     /// or theirs if they called us in the meantime.
@@ -1116,6 +1275,11 @@ impl Node {
         if let Some(l) = self.live(id) {
             return Ok(l);
         }
+        let io = self.call(id).await?;
+        self.register(io, *id, true, false)
+    }
+    /// A new path to a device.
+    async fn call(&self, id: &DeviceId) -> Result<tokio::io::DuplexStream> {
         let r = self.roster();
         let d = r
             .device(id)
@@ -1130,18 +1294,18 @@ impl Node {
                 .await?;
             channel::dial(io, &r.network, &self.0.keys.device, id).await
         };
-        let io = timeout(DIAL_TIME, dial)
+        timeout(DIAL_TIME, dial)
             .await
-            .map_err(|_| Error::Timeout("device cannot be reached"))??;
-        self.register(io, *id, true)
+            .map_err(|_| Error::Timeout("device cannot be reached"))?
     }
     fn register(
         &self,
         io: tokio::io::DuplexStream,
         id: DeviceId,
         dialed: bool,
+        extra: bool,
     ) -> Result<Arc<Link>> {
-        let (link, inbound) = Link::new(io, id, dialed);
+        let (link, inbound) = Link::new(io, id, dialed, extra);
         lock(&self.0.links).push(link.clone());
         // check again after inserting: the list may have changed meanwhile
         if self.roster().device(&id).is_none() || self.0.stop.is_cancelled() {
@@ -1154,6 +1318,9 @@ impl Node {
     }
     async fn ask(&self, id: &DeviceId, q: &Request) -> Result<(Raw, Reply)> {
         let link = self.link_to(id).await?;
+        self.ask_on(&link, q).await
+    }
+    async fn ask_on(&self, link: &Link, q: &Request) -> Result<(Raw, Reply)> {
         *lock(&link.last_used) = Instant::now();
         let talk = async {
             let mut s = link.open().await?;
@@ -1189,7 +1356,7 @@ impl Node {
                     me.roster().device(id).is_some()
                 })
                 .await;
-                match r.and_then(|(io, id)| me.register(io, id, false)) {
+                match r.and_then(|(io, id)| me.register(io, id, false, false)) {
                     Ok(l) => tracing::debug!(peer = ?l.peer, "connected"),
                     Err(e) => tracing::info!("entry refused: {e}"),
                 }
@@ -1265,11 +1432,35 @@ impl Node {
                 copy_bidirectional(&mut stream, &mut tcp).await?;
                 Ok(())
             }
+            Request::Lane { port, id, got } => {
+                *lock(&link.last_used) = Instant::now();
+                let peer = link.peer;
+                let h = {
+                    let all = lock(&self.0.sessions);
+                    let wide = |k: &(DeviceId, StreamId), s: &Session| {
+                        k.0 == peer && k.1 != id && s.handle.is_wide()
+                    };
+                    let many = all.iter().filter(|(k, s)| wide(k, s)).count() >= MAX_WIDE;
+                    all.get(&(peer, id))
+                        .filter(|x| x.serves == Some(port) && !many)
+                        .map(|x| x.handle.clone())
+                };
+                let h = h.filter(|_| self.0.paths.load(Relaxed) > 1 && self.allowed(port, &peer));
+                let Some(h) = h else {
+                    let why = "no more lanes for this stream".to_owned();
+                    return channel::send(&mut s, &Reply::Denied(why)).await;
+                };
+                link.extra.store(true, Relaxed);
+                h.go_wide();
+                channel::send(&mut s, &Reply::Open(h.got())).await?;
+                h.attach_extra(s, got, false).await.map(drop)
+            }
         }
     }
     /// Keeps useful links alive, lets go of the others.
     async fn keep_links(self) {
-        let mut pinged: HashMap<DeviceId, Instant> = HashMap::new();
+        // by link: a device can have several
+        let mut pinged: HashMap<usize, Instant> = HashMap::new();
         loop {
             sleep(LOOK_EVERY).await;
             {
@@ -1286,18 +1477,22 @@ impl Node {
                     .collect()
             };
             let links = lock(&self.0.links).clone();
+            let key = |l: &Arc<Link>| Arc::as_ptr(l) as usize;
+            pinged.retain(|k, _| links.iter().any(|l| key(l) == *k));
             for l in links.into_iter().filter(|l| l.is_open()) {
                 let used = l.active() > 0;
                 // silence after real traffic: is it a pause, or did the path die?
                 let doubt = used && l.has_worked() && l.silent_for() > LOOK_EVERY;
                 let idle = !used && lock(&l.last_used).elapsed() > IDLE;
-                let due = pinged.get(&l.peer).is_none_or(|t| t.elapsed() > PING_EVERY);
-                if (l.dialed && idle && !wanted.contains(&l.peer))
+                let due = pinged
+                    .get(&key(&l))
+                    .is_none_or(|t| t.elapsed() > PING_EVERY);
+                if (l.dialed && idle && (l.is_extra() || !wanted.contains(&l.peer)))
                     || (!l.dialed && l.silent_for() > ABANDONED)
                 {
                     l.close();
                 } else if (doubt || ((used || l.dialed) && due)) && l.start_ping() {
-                    pinged.insert(l.peer, Instant::now());
+                    pinged.insert(key(&l), Instant::now());
                     self.spawn(async move {
                         if !still_alive(&l).await {
                             tracing::debug!(peer = ?l.peer, "link dead");

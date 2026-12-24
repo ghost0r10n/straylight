@@ -29,7 +29,10 @@ pub(crate) mod fake {
     use super::*;
     use crate::error::Error;
     use std::collections::HashMap;
+    use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
     use std::sync::{Arc, Mutex};
+    use std::time::Duration;
+    use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
     use tokio_util::sync::CancellationToken;
 
     type Entry = (
@@ -46,6 +49,8 @@ pub(crate) mod fake {
         pub online: watch::Sender<bool>,
         /// each change makes the calls already made go silent, without closing them
         pub hole: watch::Sender<()>,
+        /// bytes per hundredth of a second on each new call; 0: no limit
+        pub pace: AtomicUsize,
     }
     impl FakeNet {
         pub fn new(hub: &Hub) -> Arc<Self> {
@@ -53,8 +58,21 @@ pub(crate) mod fake {
                 hub: hub.clone(),
                 online: watch::Sender::new(true),
                 hole: watch::Sender::new(()),
+                pace: AtomicUsize::new(0),
             })
         }
+    }
+    async fn copy(mut r: impl AsyncRead + Unpin, mut w: impl AsyncWrite + Unpin, pace: usize) {
+        let mut b = vec![0; if pace == 0 { 1 << 16 } else { pace }];
+        while let Ok(n @ 1..) = r.read(&mut b).await {
+            if w.write_all(&b[..n]).await.is_err() {
+                break;
+            }
+            if pace > 0 {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        }
+        let _ = w.shutdown().await;
     }
     impl Transport for FakeNet {
         fn connect<'a>(&'a self, onion: &'a str, discovery: &'a Seed) -> Fut<'a, BoxIo> {
@@ -74,12 +92,19 @@ pub(crate) mod fake {
                 if stop.is_cancelled() || !allowed.borrow().contains(&discovery.x25519_public()) {
                     return Err(off());
                 }
-                let (a, mut near) = tokio::io::duplex(1 << 16);
-                let (mut far, b) = tokio::io::duplex(1 << 16);
+                let (a, near) = tokio::io::duplex(1 << 16);
+                let (far, b) = tokio::io::duplex(1 << 16);
                 let mut hole = self.hole.subscribe();
+                let pace = self.pace.load(Relaxed);
                 tokio::spawn(async move {
+                    let (nr, nw) = tokio::io::split(near);
+                    let (fr, fw) = tokio::io::split(far);
+                    // like a Tor path: when one direction ends, so does the other
+                    let both = async {
+                        tokio::select! { () = copy(nr, fw, pace) => {}, () = copy(fr, nw, pace) => {} }
+                    };
                     tokio::select! {
-                        _ = tokio::io::copy_bidirectional(&mut near, &mut far) => {}
+                        () = both => {}
                         Ok(()) = hole.changed() => std::future::pending().await,
                     }
                 });

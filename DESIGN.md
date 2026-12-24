@@ -1,12 +1,12 @@
 # Design
-Status: version 0.3.0. Covers the Tor only mode, the only one that exists. Numbers are in [MEASUREMENTS.md](MEASUREMENTS.md).
+Status: version 0.4.0. Covers the Tor only mode, the only one that exists. Numbers are in [MEASUREMENTS.md](MEASUREMENTS.md).
 
 ## Choices
 | Topic | Choice | Why |
 |---|---|---|
 | Tor | Arti, inside the program | No separate program, suitable for Android, faster starts in our test. Replaceable: a single place in the code uses it |
 | Links | One per pair of devices, with many streams | Avoids rebuilding the path, Arti's weak spot |
-| Large files | A second path, never more than two. **Not done yet** | The third and fourth do not help |
+| Large files | Up to four paths at once, only while a lot is going through | About twice as fast. Eight or twelve do not help. `stray start --paths 1` turns it off |
 | Encryption between devices | Noise, through `snow`; streams with `yamux` | Known and proven. It comes on top of Tor's own |
 | Network | Names and ports. No private IPs for now | No administrator rights |
 | Mode | Chosen at creation, cannot change | Nobody can downgrade a Tor only network |
@@ -46,6 +46,15 @@ Tor paths die, sometimes without telling anyone. Every byte of a stream has a nu
 - A link is dead when, after a ping, **not one byte** arrives for 12 s. A slow link is left alone. Pings are only frequent right after traffic, so an idle phone can sleep.
 - **Side effect:** a removed device is not told. Its open downloads get no more bytes at once, and fail within about three minutes.
 
+## Big transfers over several paths
+A big file is cut into numbered pieces that travel over up to four links between the same two devices and are put back in order on arrival (`resume.rs`). The first one is the usual link; the others are opened by whoever opened the stream.
+- **When:** more than 512 KB within 12 seconds, or 128 KB and still going after 4 seconds, which means a slow path. Pages and messages stay on the main link.
+- **Clogged paths:** each path is entrusted with about a second and a half of its own pace. A piece that is late (2 s) is sent again over a path with nothing new to carry.
+- **Brakes:** at most 24 extra paths an hour for each device, longer and longer waits when they cannot be opened, closed after a few minutes without use. Either side can refuse. Permissions are checked again for every path.
+- **Older versions** (0.3.0) do not know about it: the transfer goes on over one path.
+
+**What it costs.** Each path crosses other relays, so a few more of them see that something is going through, though not who or what. All paths enter Tor from the same place. Tor's own study of using several paths (proposal 329) warns that this may help someone who watches both ends to match them. A registered device could already make us open paths by connecting again and again, so for that attack nothing new is given away. This is our reading, not a proof: an outside review should look at it. Whoever prefers discretion to speed uses `--paths 1`.
+
 ## Failures
 | What happens | Effect |
 |---|---|
@@ -76,13 +85,14 @@ Tor paths die, sometimes without telling anyone. Every byte of a stream has a nu
 | Removal, connected devices | 1 s | 3 s |
 | Destinations outside Tor | 0 | 0 |
 
-Version 0.3.0 misses the speed and delay targets: that is the price of the full path defence.
+Version 0.4.0 reaches the typical speed only on files of about 20 MB or more, because the extra paths take a few seconds to open, and still misses the delay targets: that is the price of the full path defence.
 
 ## Out of scope for now
 Hybrid mode, private IPs, Android, graphical interface, sending files, networks where Tor is blocked. Linux only, command line only. `start` has to stay open: the other commands talk to it.
 
 ## Still open
-- Some paths are very slow from the start (about 3 in 84 stay under 0.06 MB/s). We only leave a path when it goes silent, not when it is slow. Leaving slow ones too would mean more paths, and a hostile relay could use that to push us towards others: to be studied first.
+- Some paths are very slow from the start (about 3 in 84 stay under 0.06 MB/s). Big files now get help from other paths. Everything else stays on the slow one: we only leave a path when it goes silent. Leaving slow ones too would mean more paths, and a hostile relay could use that to push us towards others: to be studied first.
+- In the first minute or two after an invite the new device may be unable to call the others, until Tor has spread the updated access list. They can call it, so the network works, but if that one link breaks there is a wait.
 - A standalone program that needs no system libraries (musl) does not start on some systems: Arti fails to read the user list. Releases use the ordinary system libraries instead.
 - Rebuilding the path every few minutes, as one study suggests: not even its authors measured the effect. Only as a separate experiment.
 - Keys of old addresses stay in Arti's local keystore: they are not deleted.

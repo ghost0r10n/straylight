@@ -37,7 +37,11 @@ enum Action {
         name: String,
     },
     /// Keep this device running (leave it open; Ctrl-C to stop)
-    Start,
+    Start {
+        /// Tor paths a big file may use at once. More is faster, one is a bit more discreet
+        #[arg(long, default_value_t = 4, value_parser = clap::value_parser!(u8).range(1..=4))]
+        paths: u8,
+    },
     /// Invite a device: shows a code that works once, for 10 minutes
     Invite,
     /// Join a network with an invite code
@@ -253,7 +257,7 @@ async fn run(cli: Cli) -> Result<()> {
             );
             println!("Now run `stray start` and, from another terminal, `stray invite`.");
         }
-        Action::Start => start(&dir).await?,
+        Action::Start { paths } => start(&dir, paths).await?,
         Action::Join { code, name } => {
             let code = match code {
                 Some(c) => c,
@@ -358,8 +362,9 @@ async fn run(cli: Cli) -> Result<()> {
     Ok(())
 }
 
-async fn start(dir: &Path) -> Result<()> {
+async fn start(dir: &Path, paths: u8) -> Result<()> {
     let node = Node::start(dir).await?;
+    node.set_paths(paths.into());
     let name = node.status().network;
     println!("Private network “{name}”, Tor only. Connecting to Tor…");
     let watch = {

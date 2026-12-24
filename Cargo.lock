@@ -1024,7 +1024,7 @@ checksum = "4583a4551df46e2792f82ceeac45e850d2e2d5debba0b91f102385cda5b11f06"
 
 [[package]]
 name = "demo"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -4063,7 +4063,7 @@ checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
 
 [[package]]
 name = "stray"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -4078,7 +4078,7 @@ dependencies = [
 
 [[package]]
 name = "straylight"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "argon2",
  "arti-client",

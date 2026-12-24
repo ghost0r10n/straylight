@@ -16,6 +16,8 @@ use tokio_util::sync::{CancellationToken, WaitForCancellationFutureOwned};
 pub(crate) struct Link {
     pub peer: DeviceId,
     pub dialed: bool,
+    /// only for big transfers: everything else stays on the main link
+    pub extra: AtomicBool,
     open: mpsc::Sender<oneshot::Sender<yamux::Stream>>,
     pub closed: CancellationToken,
     active: Arc<AtomicUsize>,
@@ -32,6 +34,7 @@ impl Link {
         io: DuplexStream,
         peer: DeviceId,
         dialed: bool,
+        extra: bool,
     ) -> (Arc<Self>, mpsc::Receiver<Stream>) {
         let mut cfg = yamux::Config::default();
         cfg.set_max_num_streams(256);
@@ -52,6 +55,7 @@ impl Link {
         let link = Arc::new(Self {
             peer,
             dialed,
+            extra: AtomicBool::new(extra),
             open,
             closed: CancellationToken::new(),
             active: Arc::default(),
@@ -102,6 +106,9 @@ impl Link {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .elapsed()
+    }
+    pub fn is_extra(&self) -> bool {
+        self.extra.load(Relaxed)
     }
     pub fn active(&self) -> usize {
         self.active.load(Relaxed)

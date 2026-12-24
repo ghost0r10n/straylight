@@ -724,3 +724,187 @@ async fn who_stops_reading_frees_the_other_side() {
     })
     .await;
 }
+
+/// Two devices on slow paths, a service, and b's network.
+async fn slow_pair() -> (Pc, Pc, u16) {
+    let hub = Hub::default();
+    let (a, _) = owner(&hub).await;
+    let b = join(&hub, &a.node, "b").await;
+    let port = echo().await;
+    a.node.expose(port).unwrap();
+    // about 0.5 MB/s for each path, like Tor, whoever calls
+    for p in [&a, &b] {
+        p.net.pace.store(6 * 1024, Relaxed);
+    }
+    drop_links(&a);
+    drop_links(&b);
+    (a, b, port)
+}
+fn lanes(p: &Pc) -> usize {
+    let l = lock(&p.node.0.links);
+    l.iter().filter(|l| l.is_open() && l.is_extra()).count()
+}
+
+#[tokio::test]
+async fn big_transfers_use_more_paths() {
+    let (a, b, port) = slow_pair().await;
+    // a message does not open any
+    let mut s = b.node.open("pc", port).await.unwrap();
+    assert!(works(&mut s).await);
+    sleep(Duration::from_millis(200)).await;
+    assert_eq!((lanes(&a), lanes(&b)), (0, 0));
+    let t = Instant::now();
+    assert!(
+        halfway(&b, port, async || {
+            assert_eq!((lanes(&a), lanes(&b)), (3, 3));
+        })
+        .await
+        .unwrap()
+    );
+    let four = t.elapsed();
+    // the other streams stay on the main path and still work
+    assert!(works(&mut s).await);
+    let main = b.node.live(&a.node.0.me).unwrap();
+    assert!(!main.is_extra());
+    b.node.set_paths(1);
+    for l in b.node.extra(&a.node.0.me) {
+        l.close();
+    }
+    let t = Instant::now();
+    assert!(
+        halfway(&b, port, async || assert_eq!(lanes(&b), 0))
+            .await
+            .unwrap()
+    );
+    assert!(four < t.elapsed() / 2, "{four:?} {:?}", t.elapsed());
+}
+
+#[tokio::test]
+async fn bytes_stay_in_order_while_paths_come_and_go() {
+    let (a, b, port) = slow_pair().await;
+    let r = halfway(&b, port, async || {
+        // an extra one, then the main one, then all of them
+        b.node.extra(&a.node.0.me)[0].close();
+        sleep(Duration::from_millis(50)).await;
+        b.node.live(&a.node.0.me).unwrap().close();
+        sleep(Duration::from_millis(100)).await;
+        drop_links(&a);
+    });
+    assert!(r.await.unwrap());
+    // the paths in use go silent without closing
+    let r = halfway(&b, port, async || {
+        a.net.hole.send_replace(());
+        b.net.hole.send_replace(());
+    });
+    assert!(
+        timeout(Duration::from_secs(25), r)
+            .await
+            .expect("stuck")
+            .unwrap()
+    );
+    eventually("streams forgotten", || {
+        lock(&a.node.0.sessions).is_empty() && lock(&b.node.0.sessions).is_empty()
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn extra_paths_obey_permissions_too() {
+    let (a, b, port) = slow_pair().await;
+    let r = halfway(&b, port, async || {
+        assert_eq!(lanes(&a), 3);
+        a.node.unexpose(port).unwrap();
+        eventually("cut", || lock(&a.node.0.sessions).is_empty()).await;
+    });
+    assert!(r.await.is_err());
+    // the extra links are there, and useless
+    let id = a.node.0.me;
+    let link = b.node.extra(&id).pop().unwrap();
+    let q = Request::Lane {
+        port,
+        id: [0; 16],
+        got: 0,
+    };
+    let (_, r) = b.node.ask_on(&link, &q).await.unwrap();
+    assert!(matches!(r, Reply::Denied(_)));
+    // a removed device loses them at once
+    a.node.expose(port).unwrap();
+    let r = halfway(&b, port, async || {
+        a.node.remove("b", None).await.unwrap();
+        assert_eq!(lanes(&a), 0);
+        assert!(lock(&a.node.0.links).iter().all(|l| !l.is_open()));
+    });
+    assert!(r.await.is_err());
+}
+
+#[tokio::test]
+async fn extra_paths_are_few_and_refusable() {
+    let (a, b, port) = slow_pair().await;
+    // the other side prefers a single one
+    a.node.set_paths(1);
+    assert!(halfway(&b, port, async || {}).await.unwrap());
+    a.node.set_paths(4);
+    // however many transfers there are, the hourly limit holds
+    let id = a.node.0.me;
+    for _ in 0..12 {
+        b.node.open_extra(&id, 3);
+        sleep(Duration::from_millis(30)).await;
+        b.node.extra(&id).iter().for_each(|l| l.close());
+    }
+    assert_eq!(lock(&b.node.0.opened)[&id].len(), EXTRA_PER_HOUR);
+    assert!(
+        halfway(&b, port, async || assert_eq!(lanes(&b), 0))
+            .await
+            .unwrap()
+    );
+}
+
+#[tokio::test]
+async fn failed_extra_paths_wait_before_trying_again() {
+    let (a, b, port) = slow_pair().await;
+    // the link in use still works, new ones cannot be opened
+    let mut s = b.node.open("pc", port).await.unwrap();
+    assert!(works(&mut s).await);
+    b.net.online.send_replace(false);
+    assert!(
+        halfway(&b, port, async || assert_eq!(lanes(&b), 0))
+            .await
+            .unwrap()
+    );
+    // about 12 seconds: at once, then after 0.5, 1.5, 3.5 and 7.5; without waiting, 24
+    let tried = lock(&b.node.0.opened)[&a.node.0.me].len();
+    assert!((6..=18).contains(&tried), "{tried}");
+}
+
+#[tokio::test]
+async fn a_trickle_is_not_a_big_transfer() {
+    let (_a, b, port) = slow_pair().await;
+    let mut s = b.node.open("pc", port).await.unwrap();
+    // more than a big transfer in all, but little at a time
+    let mut some = [1; 8000];
+    for _ in 0..50 {
+        s.write_all(&some).await.unwrap();
+        s.read_exact(&mut some).await.unwrap();
+        sleep(Duration::from_millis(250)).await;
+    }
+    assert_eq!(lanes(&b), 0);
+}
+
+#[tokio::test]
+async fn a_quiet_stream_gives_its_lanes_back() {
+    let (a, b, port) = slow_pair().await;
+    let mut s = b.node.open("pc", port).await.unwrap();
+    let (mut r, mut w) = tokio::io::split(&mut s);
+    let data = vec![5; 3_000_000];
+    let mut got = vec![0; 3_000_000];
+    let (x, y) = tokio::join!(w.write_all(&data), r.read_exact(&mut got));
+    assert!(x.is_ok() && y.is_ok() && got == data);
+    let id = a.node.0.me;
+    assert!(b.node.extra(&id).iter().any(|l| l.active() > 0));
+    eventually("lanes given back", || {
+        b.node.extra(&id).iter().all(|l| l.active() == 0)
+    })
+    .await;
+    // and the stream is still fine
+    assert!(works(&mut s).await);
+}

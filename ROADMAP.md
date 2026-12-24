@@ -7,7 +7,7 @@ Video, version 0.3.0, ready-made files.
 **Done when** a stranger can download it and connect two devices with only the instructions.
 
 ## 2. Make it solid
-- Deal with the few Tor paths that are very slow from the start.
+- Deal with the few Tor paths that are very slow from the start. Done for big files, which now use up to four paths; still to do for the rest.
 - Long runs: days without stopping, networks that drop, computers that restart.
 - A real Android phone, battery included. So far it has only run in an emulator.
 

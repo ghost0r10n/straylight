@@ -95,7 +95,7 @@ See who is there with `stray list`. Remove a device with `stray remove laptop`. 
 **In some countries and on some networks Tor is blocked or forbidden.** Check before using it. This version cannot get around blocks.
 
 ## How fast it is
-Fine for documents, photos, websites and terminals. Not for video or large backups: expect about a third of a megabyte per second and a delay of about one second. If a path breaks halfway, a download pauses and then carries on from where it was. The numbers are in [MEASUREMENTS.md](MEASUREMENTS.md).
+Fine for documents, photos, websites and terminals. Not for video or large backups: expect about half a megabyte per second at first, about one on files of 20 MB or more, and a delay of about one second. Big files travel over up to four Tor paths at once; `stray start --paths 1` keeps to a single one, slower and a bit more discreet. If a path breaks halfway, a download pauses and then carries on from where it was. The numbers are in [MEASUREMENTS.md](MEASUREMENTS.md).
 
 ## Give something back
 Tor's bandwidth is donated, so do not waste it. If Straylight is useful to you, help the network that carries it: [run a relay](https://community.torproject.org/relay/) or [donate](https://donate.torproject.org/).
