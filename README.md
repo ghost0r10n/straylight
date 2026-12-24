@@ -125,7 +125,7 @@ cargo build --release
 STRAY=target/release/stray e2e/tor-test.sh /tmp/test    # the real thing, over Tor
 ```
 
-Straylight is not a Tor Project product and is not endorsed by the Tor Project.
+Tor™ is a trademark of [The Tor Project](https://www.torproject.org/); all rights reserved. Straylight is an independent project: it is not endorsed or sponsored by, or affiliated with, The Tor Project.
 
 Licence: MIT or Apache-2.0, at your choice.
 
