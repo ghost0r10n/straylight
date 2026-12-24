@@ -1,5 +1,7 @@
 # Roadmap
 
+The aim: private networks anyone can use, and a bigger Tor to carry them.
+
 What comes next, in order. There are no dates: a step is finished when its check passes.
 
 ## 1. Publish what is here

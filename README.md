@@ -8,6 +8,8 @@ We think it belongs in ordinary life. Straylight uses Tor for the most ordinary 
 
 No ports open to the Internet. No company in the middle. No account, nothing to pay, nothing to change on your router.
 
+**And we want Tor to grow.** Straylight works only because strangers lend their computers. So it is also an invitation: use the network for ordinary things, then [help carry it](#help-tor-grow). More relays, run by more different people, make it faster and harder to watch, for everyone.
+
 [![Two computers sharing a notes app through Straylight](docs/film.jpg)](https://ghost0r10n.github.io/straylight/#film)
 
 **[Watch it work, one minute](https://ghost0r10n.github.io/straylight/#film)** · [See the site](https://ghost0r10n.github.io/straylight/)
@@ -97,8 +99,14 @@ See who is there with `stray list`. Remove a device with `stray remove laptop`. 
 ## How fast it is
 Fine for documents, photos, websites and terminals. Not for video or large backups: expect about half a megabyte per second at first, about one on files of 20 MB or more, and a delay of about one second. Big files travel over up to four Tor paths at once; `stray start --paths 1` keeps to a single one, slower and a bit more discreet. If a path breaks halfway, a download pauses and then carries on from where it was. The numbers are in [MEASUREMENTS.md](MEASUREMENTS.md).
 
-## Give something back
-Tor's bandwidth is donated, so do not waste it. If Straylight is useful to you, help the network that carries it: [run a relay](https://community.torproject.org/relay/) or [donate](https://donate.torproject.org/).
+## Help Tor grow
+Everything Straylight does travels on bandwidth somebody donated. Do not waste it, and if it is useful to you, give some back:
+
+- **From home:** [run Snowflake](https://community.torproject.org/relay/setup/snowflake/standalone/). It lends a little of your connection to people who live where Tor is blocked. No ports to open.
+- **With a server:** [run a relay](https://community.torproject.org/relay/), one of the computers that carry everybody's traffic. The Tor Project advises against running an *exit* relay from home.
+- **With neither:** [donate](https://donate.torproject.org/).
+
+Whoever lends a connection shows its Internet address: relays are on a public list, and the people Snowflake helps can see yours. Use a different machine from the one that runs Straylight. Straylight never turns your computer into a relay by itself.
 
 ## See it running
 A local page with two pretend devices on one computer, really connected through Tor:
