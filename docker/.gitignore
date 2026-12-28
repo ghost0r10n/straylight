@@ -1,0 +1,4 @@
+# data/ holds private keys.
+data/
+share/
+received/

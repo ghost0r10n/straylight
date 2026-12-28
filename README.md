@@ -158,6 +158,14 @@ cargo run --release -p demo      # then open http://127.0.0.1:7777
 ```
 To open it from another device, add a port and this computer's address on your VPN: `cargo run --release -p demo -- 7777 ADDRESS`. Anyone who can reach that address can press the buttons.
 
+## Two devices in Docker
+One computer is enough to try it: two locked-down containers that can reach each other only through Tor.
+```
+cd docker
+bash check.sh && python3 link.py
+```
+What it needs and what it proves is in [docker/README.md](docker/README.md).
+
 ## For developers
 The library is in `crates/straylight`, the command in `crates/stray`. Choices and limits are in [DESIGN.md](DESIGN.md). What comes next is in [ROADMAP.md](ROADMAP.md).
 ```

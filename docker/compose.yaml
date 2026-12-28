@@ -1,0 +1,40 @@
+name: straylight-test
+
+x-locked-down: &locked-down
+  image: straylight-test
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  pids_limit: 200
+  mem_limit: 512m
+  tmpfs: [/tmp]
+
+# socat: a published port cannot reach a program that listens on 127.0.0.1 only.
+services:
+  home-pc:
+    <<: *locked-down
+    build: .
+    hostname: home-pc
+    command:
+      - sh
+      - -c
+      - >-
+        python3 -m http.server 8080 --bind 127.0.0.1 --directory /share &
+        exec socat TCP-LISTEN:9000,fork,reuseaddr TCP:127.0.0.1:8080
+    ports: ["127.0.0.1:8080:9000"]
+    volumes: ["./data/home-pc:/data", "./share:/share:ro"]
+    networks: [home]
+  laptop:
+    <<: *locked-down
+    pull_policy: never
+    hostname: laptop
+    command: socat TCP-LISTEN:9000,fork,reuseaddr TCP:127.0.0.1:7777
+    ports: ["127.0.0.1:7777:9000"]
+    volumes: ["./data/laptop:/data"]
+    networks: [away]
+    depends_on: [home-pc]
+
+networks:
+  home:
+  away:
