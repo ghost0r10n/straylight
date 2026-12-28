@@ -14,7 +14,7 @@ send pc "$L exec '$STRAY' --folder '$R/pc/net' start" start
 send pc "mkdir '$R/pc/www'; cd '$R/pc/www'; head -c 8000000 /dev/urandom > file; exec python3 -m http.server 8080 --bind 127.0.0.1" web
 await "$R/pc/cmd/start.out" ^Connected 150; mkfifo "$R/f"
 "$STRAY" --folder "$R/pc/net" invite < "$R/f" > "$R/inv" 2>&1 & exec 5> "$R/f"; await "$R/inv" "Invite code" 30
-send b "echo '$(sed -n 's/.*Invite code: //p' "$R/inv")' | '$STRAY' --folder '$R/b/net' join --name b" join
+send b "printf '%s\\ny\\n' '$(sed -n 's/.*Invite code: //p' "$R/inv")' | '$STRAY' --folder '$R/b/net' join --name b" join
 await "$R/inv" "Check number" 240; echo y >&5; await "$R/b/cmd/join.out" ^Done 60; sleep 1
 send b "$L exec '$STRAY' --folder '$R/b/net' start" start; await "$R/b/cmd/start.out" ^Connected 150
 "$STRAY" --folder "$R/pc/net" expose 8080 > /dev/null; "$STRAY" --folder "$R/b/net" connect pc:8080 > /dev/null

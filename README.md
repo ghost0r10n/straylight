@@ -76,7 +76,7 @@ stray invite
 stray join --name laptop
 stray start
 ```
-The same number appears on both screens. If it matches, confirm on the home computer.
+The same number appears on both screens. Compare them, then answer `y` on both. If they differ, answer `n`: somebody else has the code.
 
 **4. Use a service.** If you have nothing to share yet, open another terminal on the home computer, go into a folder you want to see from the laptop, and leave this running:
 ```
@@ -124,7 +124,7 @@ Now the page is at `https://photos.home.internal`. The command makes a certifica
 - **It does not fix an infected device**, and it does not defend you from someone you invited.
 - **Web pages from your other devices** can reveal your Internet address to whoever runs them. Open them only if you trust that device.
 - Other programs on your computer can use the services you opened with `connect`. A hostile website open in your browser can try to reach them too: names like `photos.home.localhost` turn away a site that pretends to be this computer, plain ports like `127.0.0.1:8080` do not. Keep a login on what matters.
-- A device that is off does not learn at once that another was removed. It finds out when it comes back, which can take a few minutes.
+- A device that is off when you remove another cannot know. When it comes back it asks the others, but **as long as it finds none that knows, the removed device can still get in there**. After a removal, turn your devices on one at a time while the owner’s is on. `stray list` shows how old the list is.
 - Whatever a device already copied stays with it after you remove it.
 
 **In some countries and on some networks Tor is blocked or forbidden.** Check before using it. This version cannot get around blocks.

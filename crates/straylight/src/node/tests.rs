@@ -2,6 +2,7 @@
 use super::*;
 use crate::invite::{self, Secret};
 use crate::transport::fake::{FakeNet, Hub};
+use std::future::ready;
 use tempfile::TempDir;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
@@ -60,11 +61,17 @@ async fn join(hub: &Hub, owner: &Node, name: &str) -> Pc {
             c.accept().await.unwrap();
             n
         },
-        Node::join_with(&store, net.clone(), &secret, name, |s| {
-            if let Joining::Number(n) = s {
-                seen = n.into();
+        Node::join_with(
+            &store,
+            net.clone(),
+            &secret,
+            name,
+            |_| {},
+            |n| {
+                seen = n;
+                ready(true)
             }
-        })
+        )
     );
     assert_eq!(g.unwrap(), "home");
     assert_eq!(c, seen);
@@ -165,7 +172,7 @@ async fn invites_work_once_and_only_for_the_owner() {
     let store = open(d1.path()).await;
     let (_, g) = tokio::join!(
         async { inv.wait().await.unwrap().refuse().await },
-        Node::join_with(&store, n1.clone(), &secret, "b", |_| {})
+        Node::join_with(&store, n1.clone(), &secret, "b", |_| {}, |_| ready(true))
     );
     assert!(g.is_err());
     assert_eq!(version(&a), (1, 1));
@@ -185,7 +192,7 @@ async fn invites_work_once_and_only_for_the_owner() {
     let secret = Secret::parse(&inv.code()).unwrap();
     let (o, g) = tokio::join!(
         inv.wait(),
-        Node::join_with(&store, n1, &secret, "b", |_| {})
+        Node::join_with(&store, n1, &secret, "b", |_| {}, |_| ready(true))
     );
     assert!(o.is_err() && g.is_err());
 }

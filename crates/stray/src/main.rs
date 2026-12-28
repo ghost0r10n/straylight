@@ -12,6 +12,7 @@ use std::io::{IsTerminal, Write};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use straylight::{Joining, Node};
+use tokio::sync::mpsc::UnboundedReceiver;
 
 #[derive(Parser)]
 #[command(
@@ -175,10 +176,41 @@ async fn as_owner(
     }
 }
 fn yes(question: &str) -> Result<bool> {
-    Ok(matches!(
-        ask(question)?.to_lowercase().as_str(),
-        "y" | "yes"
-    ))
+    Ok(is_yes(&ask(question)?))
+}
+/// Lines from the keyboard. Its own thread: a pending read must not keep the program open.
+fn typed() -> UnboundedReceiver<String> {
+    let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+    std::thread::spawn(move || {
+        for line in std::io::stdin().lines() {
+            if line.is_err() || tx.send(line.unwrap_or_default()).is_err() {
+                return;
+            }
+        }
+    });
+    rx
+}
+async fn compare(
+    answers: &tokio::sync::Mutex<UnboundedReceiver<String>>,
+    number: String,
+    changed: bool,
+) -> bool {
+    let mut answers = answers.lock().await;
+    if changed {
+        println!("\nThe number has changed: the one before no longer counts.");
+        while answers.try_recv().is_ok() {}
+    }
+    print!("\n  Check number: {number}\n\n{SAME}");
+    let _ = std::io::stdout().flush();
+    let yes = answers.recv().await.is_some_and(|a| is_yes(&a));
+    if yes {
+        println!("Waiting for the other device to confirm too…");
+    }
+    yes
+}
+const SAME: &str = "Does the other screen show the same number? [y/N] ";
+fn is_yes(answer: &str) -> bool {
+    matches!(answer.trim().to_lowercase().as_str(), "y" | "yes")
 }
 fn qr(code: &str) {
     if let Ok(q) = qrcode::QrCode::new(code.to_uppercase()) {
@@ -258,26 +290,24 @@ async fn act(action: Action, dir: &Path) -> Result<()> {
                 Some(c) => c,
                 None => ask("Invite code: ")?,
             };
-            let mut before = false;
-            let joined = Node::join(dir, &code, &name, |s| match s {
+            let show = |s| match s {
                 Joining::Looking => println!(
                     "Looking for the other device through Tor. Usually it takes seconds, sometimes a few minutes…"
                 ),
-                Joining::Number(n) => {
-                    if std::mem::replace(&mut before, true) {
-                        println!("\nThe number has changed: the one before no longer counts.");
-                    }
-                    println!(
-                        "\n  Check number: {n}\n\nWhoever invited you must see the same number. If it differs, press Ctrl-C.\nWaiting for them to confirm…"
-                    );
-                }
                 Joining::Interrupted => println!("The line dropped: calling again…"),
                 Joining::Back => println!("Found again: the number is still the same."),
                 Joining::Confirming => println!(
                     "\nThis device is in. The line dropped before the other one knew: telling it now…"
                 ),
                 _ => {}
-            });
+            };
+            let answers = tokio::sync::Mutex::new(typed());
+            let mut before = false;
+            let same = |n: String| {
+                let changed = std::mem::replace(&mut before, true);
+                compare(&answers, n, changed)
+            };
+            let joined = Node::join(dir, &code, &name, show, same);
             let network = tokio::select! {
                 r = joined => r?,
                 _ = tokio::signal::ctrl_c() => bail!("interrupted"),
@@ -446,10 +476,9 @@ async fn invite(dir: &Path) -> Result<()> {
         }
     };
     println!("\n“{name}” wants to join.\n\n  Check number: {number}\n");
-    let ok =
-        tokio::task::spawn_blocking(|| yes("Does the other screen show the same number? [y/N] "))
-            .await?
-            .unwrap_or(false);
+    let ok = tokio::task::spawn_blocking(|| yes(SAME))
+        .await?
+        .unwrap_or(false);
     c.ask(&Command::Confirm(ok)).await?;
     println!(
         "{}",

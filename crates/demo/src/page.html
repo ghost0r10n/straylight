@@ -66,7 +66,8 @@ footer p{margin:0;max-width:68ch}
     <section class="pc" aria-label="Laptop">
       <h2>Laptop</h2><p class="state" id="state-laptop"></p>
       <button id="join" hidden>Join with the code</button>
-      <div id="waiting" hidden><p>Check number:</p><p class="number" id="number-laptop"></p><p>Waiting for the home PC to confirm.</p></div>
+      <div id="waiting" hidden><p>Check number:</p><p class="number" id="number-laptop"></p><p id="waiting-pc">Waiting for the home PC to confirm.</p>
+        <div class="row" id="ask-laptop"><button id="same">Yes, it matches</button><button id="differs" class="danger">No, stop</button></div></div>
       <button id="look" hidden>See the photos from home</button>
       <p id="result" aria-live="polite" hidden></p>
       <div class="photos" id="gallery" hidden></div>
@@ -86,7 +87,7 @@ function story() {
   if (s.pc === "starting" || !s.tor_pc.startsWith("connected")) return "The home PC is connecting to Tor. It usually takes a few seconds.";
   if (s.number_pc && s.number_laptop) return "Compare the two numbers. If they match, nobody is in the middle.";
   if (s.laptop === "joining") return "The laptop is looking for the home PC through Tor.";
-  if (s.laptop === "confirm" || s.laptop === "starting") return "The laptop has been accepted and is starting up.";
+  if (s.laptop === "waiting" || s.laptop === "starting") return "The laptop has been accepted and is starting up.";
   if (s.code) return "Give the code only to whoever you want in. Now use it on the laptop.";
   if (s.laptop === "removed") return attempt === "no" ? "The laptop can no longer get in, even though it still has its old keys." : "The laptop has been removed, and the home PC has moved to a new address. Try opening the photos again.";
   if (s.laptop === "out") return "The network is ready, but only the home PC is in it. Invite the laptop.";
@@ -98,7 +99,7 @@ function draw() {
   const ready = s.pc === "on" && s.tor_pc.startsWith("connected"), inside = s.laptop === "in";
   write("story", story());
   write("state-pc", s.pc === "off" ? "Off" : s.tor_pc || "Starting");
-  write("state-laptop", {out: "Not in the network", joining: "Joining", confirm: "Waiting", starting: "Accepted, starting", removed: "Removed from the network"}[s.laptop] || s.tor_laptop);
+  write("state-laptop", {out: "Not in the network", joining: "Joining", confirm: "Asking to join", waiting: "Waiting", starting: "Accepted, starting", removed: "Removed from the network"}[s.laptop] || s.tor_laptop);
   show("create", s.pc === "off");
   show("invite", ready && !s.code && ["out", "removed"].includes(s.laptop));
   show("invitation", s.code && !s.number_pc); write("code", s.code);
@@ -107,7 +108,7 @@ function draw() {
   show("remove", inside);
   show("recovery", s.recovery_key); write("recovery-key", s.recovery_key);
   show("join", s.code && !s.number_pc && ["out", "removed"].includes(s.laptop));
-  show("waiting", s.number_laptop); write("number-laptop", s.number_laptop);
+  show("waiting", s.number_laptop); show("ask-laptop", s.laptop === "confirm"); show("waiting-pc", s.laptop !== "confirm"); write("number-laptop", s.number_laptop);
   show("look", (inside && (s.photos || s.port)) || (s.laptop === "removed" && s.port && !s.code)); write("look", s.port ? "Open the photos again" : "See the photos from home");
   $("look").disabled = attempt === "trying";
   show("result", attempt && ["in", "removed"].includes(s.laptop)); show("gallery", attempt === "yes" && ["in", "removed"].includes(s.laptop));
@@ -127,7 +128,7 @@ async function act(name) {
   catch { return false; }
   finally { busy = false; draw(); }
 }
-for (const n of ["create", "invite", "join", "confirm", "refuse", "photos"]) $(n).onclick = async () => {
+for (const n of ["create", "invite", "join", "confirm", "refuse", "same", "differs", "photos"]) $(n).onclick = async () => {
   if (n === "join" || n === "photos") attempt = "";
   $(n).disabled = true; await act(n); $(n).disabled = false;
 };

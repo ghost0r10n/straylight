@@ -11,40 +11,47 @@ const NEXT_INVITE_CALL: Duration = Duration::from_millis(if cfg!(test) { 300 } e
 const INVITE_PAUSE: Duration = Duration::from_millis(if cfg!(test) { 20 } else { 3000 });
 
 impl Node {
-    /// Joins a network with an invite and returns its name. `show` gets the progress and the
-    /// check number ([`Joining`]). Calls again by itself if the line drops.
-    pub async fn join(
+    /// Joins a network with an invite and returns its name. `show` gets the progress. Calls again
+    /// by itself if the line drops.
+    ///
+    /// `same` gets the check number and must ask the person whether the other screen shows it too:
+    /// it is the only defence from a thief of the code who answers first. Nothing is saved before
+    /// a `true`. If the number changes, the question is dropped and asked again.
+    pub async fn join<F: Future<Output = bool> + Send>(
         dir: &Path,
         code: &str,
         device: &str,
-        show: impl FnMut(Joining<'_>) + Send,
+        show: impl FnMut(Joining) + Send,
+        same: impl FnMut(String) -> F + Send,
     ) -> Result<String> {
         let secret = Secret::parse(code)?;
         check_name(device)?;
         let store = Store::open(dir)?;
         must_be_empty(&store)?;
         let tor = Tor::start(store.dir())?;
-        Self::join_with(&store, tor, &secret, device, show).await
+        Self::join_with(&store, tor, &secret, device, show, same).await
     }
-    pub(crate) async fn join_with(
+    pub(crate) async fn join_with<F: Future<Output = bool> + Send>(
         store: &Store,
         net: Arc<dyn Transport>,
         secret: &Secret,
         device: &str,
-        show: impl FnMut(Joining<'_>) + Send,
+        show: impl FnMut(Joining) + Send,
+        same: impl FnMut(String) -> F + Send,
     ) -> Result<String> {
         let onion = secret.onion().onion();
-        let r = Self::talk_to_owner(store, &*net, &onion, secret, device, show).await;
+        let r = Self::talk_to_owner(store, &*net, &onion, secret, device, show, same).await;
         net.forget(&onion); // a temporary address, whatever happened
         r
     }
-    async fn talk_to_owner(
+    async fn talk_to_owner<F: Future<Output = bool> + Send>(
         store: &Store,
         net: &dyn Transport,
         onion: &str,
         secret: &Secret,
         device: &str,
-        mut show: impl FnMut(Joining<'_>) + Send,
+        mut show: impl FnMut(Joining) + Send,
+        same: impl FnMut(String) -> F + Send,
     ) -> Result<String> {
         let keys = DeviceKeys::generate();
         let me = describe(device, &keys);
@@ -60,63 +67,80 @@ impl Node {
         // version 0.4 does not answer again after an interruption
         let mut patient = false;
         let mut owner = None;
-        let (mut drawn, mut shown) = (invite::Drawn::default(), None);
+        let mut drawn = invite::Drawn::default();
+        let (number, numbers) = watch::channel(None);
+        let (agreed, mut agreement) = watch::channel(None);
         let (discovery, psk) = (secret.discovery(), secret.psk());
         let call = async || {
             let io = first_to_answer(|| net.connect_apart(onion, &discovery)).await?;
             channel::invite(io, &keys.device, psk.bytes(), true).await
         };
         show(Joining::Looking);
-        let done = loop {
-            let attempt = async {
-                let mut c = call().await?;
-                match owner {
-                    None => invite::guest(&mut c, hello.clone(), &mut drawn).await?,
-                    Some(o) if o != c.peer => {
-                        return Err(Error::Security("somebody else answers the invite"));
+        let talk = async {
+            loop {
+                let attempt = async {
+                    let mut c = call().await?;
+                    match owner {
+                        None => invite::guest(&mut c, hello.clone(), &mut drawn).await?,
+                        Some(o) if o != c.peer => {
+                            return Err(Error::Security("somebody else answers the invite"));
+                        }
+                        Some(_) => invite::guest_again(&mut c, hello.clone(), &mut drawn).await?,
                     }
-                    Some(_) => invite::guest_again(&mut c, hello.clone(), &mut drawn).await?,
-                }
-                Ok(c)
-            };
-            let r = match attempt.await {
-                Ok(mut c) => {
-                    owner = Some(c.peer);
-                    limit = Instant::now() + invite::VALID_FOR;
-                    if let Some(n) = &drawn.number
-                        && shown != drawn.number
-                    {
-                        show(Joining::Number(n));
-                        shown = drawn.number.clone();
-                    } else {
-                        show(Joining::Back);
+                    Ok(c)
+                };
+                let r = match attempt.await {
+                    Ok(mut c) => {
+                        owner = Some(c.peer);
+                        limit = Instant::now() + invite::VALID_FOR;
+                        if *number.borrow() == drawn.number {
+                            show(Joining::Back);
+                        } else {
+                            number.send_replace(drawn.number.clone());
+                        }
+                        let v = verdict(&mut c, &mut patient).await;
+                        if v.is_err() {
+                            // it was there a moment ago: if not back soon, it is gone
+                            limit = Instant::now() + invite::COME_BACK;
+                            show(Joining::Interrupted);
+                        }
+                        v.map(|v| (v, c))
                     }
-                    let v = verdict(&mut c, &mut patient).await;
-                    if v.is_err() {
-                        // it was there a moment ago: if not back soon, it is gone
-                        limit = Instant::now() + invite::COME_BACK;
-                        show(Joining::Interrupted);
+                    Err(e) => Err(e),
+                };
+                match r {
+                    Ok(x) => return Ok(x),
+                    Err(e @ Error::Security(_)) if owner.is_some() || drawn.tries > 0 => {
+                        return Err(e);
                     }
-                    v.map(|v| (v, c))
+                    Err(e) if Instant::now() > limit => {
+                        tracing::debug!("invite: {e}");
+                        return user(if owner.is_some() {
+                            "the invite was interrupted: ask for a new code"
+                        } else {
+                            "cannot reach whoever invited you: the code may have expired or been used already"
+                        });
+                    }
+                    Err(e) => tracing::info!("invite, retrying: {e}"),
                 }
-                Err(e) => Err(e),
-            };
-            match r {
-                Ok(x) => break x,
-                Err(e @ Error::Security(_)) if owner.is_some() || drawn.tries > 0 => return Err(e),
-                Err(e) if Instant::now() > limit => {
-                    tracing::debug!("invite: {e}");
-                    return user(if owner.is_some() {
-                        "the invite was interrupted: ask for a new code"
-                    } else {
-                        "cannot reach whoever invited you: the code may have expired or been used already"
-                    });
-                }
-                Err(e) => tracing::info!("invite, retrying: {e}"),
+                sleep(INVITE_PAUSE).await;
             }
-            sleep(INVITE_PAUSE).await;
         };
-        let (answer, mut c) = done;
+        let work = async {
+            let done: (Verdict, InviteChannel) = talk.await?;
+            if let Verdict::Welcome(_) = done.0 {
+                let now = number.borrow().clone();
+                let yes = agreement.wait_for(|a| a.is_some() && *a == now).await;
+                yes.map_err(|_| Error::Closed)?;
+            }
+            Ok::<_, Error>(done)
+        };
+        let (answer, mut c) = tokio::select! {
+            r = work => r?,
+            () = ask_until_no(numbers, agreed, same) => {
+                return user("not confirmed: nothing was saved. Answer no on the other device too, then make a new invite");
+            }
+        };
         match answer {
             Verdict::Welcome(n) => {
                 let r = n.roster.verify(None)?;
@@ -204,16 +228,38 @@ impl Node {
 /// What happens while joining, for the screen.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum Joining<'a> {
+pub enum Joining {
     /// Looking for the device that made the invite: from seconds to minutes.
     Looking,
-    /// Must match the other screen. After an interruption only the last one counts.
-    Number(&'a str),
     Interrupted,
     /// Found again, and the number is still the same.
     Back,
     /// We are in, but the owner may not know yet. Can be interrupted without harm.
     Confirming,
+}
+/// Asks about each number drawn and notes every yes. Ends only at a no.
+pub(super) async fn ask_until_no<F: Future<Output = bool>>(
+    mut numbers: watch::Receiver<Option<String>>,
+    agreed: watch::Sender<Option<String>>,
+    mut same: impl FnMut(String) -> F,
+) {
+    loop {
+        let n = numbers.borrow_and_update().clone();
+        if let Some(n) = n {
+            tokio::select! {
+                yes = same(n.clone()) => {
+                    if !yes {
+                        return;
+                    }
+                    agreed.send_replace(Some(n));
+                }
+                Ok(()) = numbers.changed() => continue,
+            }
+        }
+        if numbers.changed().await.is_err() {
+            std::future::pending().await
+        }
+    }
 }
 /// Races a few calls; the first to get through wins. The others are dropped before saying a word,
 /// so they do not count as tries.

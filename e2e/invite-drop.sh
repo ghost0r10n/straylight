@@ -13,7 +13,7 @@ for d in pc b; do for _ in $(seq 100); do [ -e "$R/$d/ready" ] && break; sleep 0
 send pc "STRAYLIGHT_LOG=off,straylight=debug exec '$STRAY' --folder '$R/pc/net' start" start
 await "$R/pc/cmd/start.out" ^Connected 150; mkfifo "$R/f"
 "$STRAY" --folder "$R/pc/net" invite < "$R/f" > "$R/inv" 2>&1 & I=$!; exec 5> "$R/f"; await "$R/inv" "Invite code" 30
-send b "echo '$(sed -n 's/.*Invite code: //p' "$R/inv")' | STRAYLIGHT_LOG=off,straylight=debug,tor_hsclient=debug '$STRAY' --folder '$R/b/net' join --name b" join
+send b "printf '%s\\ny\\n' '$(sed -n 's/.*Invite code: //p' "$R/inv")' | STRAYLIGHT_LOG=off,straylight=debug,tor_hsclient=debug '$STRAY' --folder '$R/b/net' join --name b" join
 await "$R/inv" "Check number" 240; await "$R/b/cmd/join.out" "Check number" 30
 send b block block; sleep 5; echo y >&5; sleep $((OFF - 5)); send b unblock unblock; T=$(date +%s)
 wait $I; O=$?

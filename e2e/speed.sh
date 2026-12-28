@@ -8,7 +8,7 @@ one() { local S=$1 D=$2 P=$3 L=$4 J A2 C W; mkdir -m 700 "$D"; mkdir "$D/www"; h
   for _ in $(seq 600); do grep -qs ^Connected "$D/a.log" && break; sleep 0.2; done
   mkfifo "$D/f"; "$S" --folder "$D/a" invite < "$D/f" > "$D/inv" 2>&1 & exec {W}> "$D/f"
   for _ in $(seq 100); do grep -qs "Invite code" "$D/inv" && break; sleep 0.1; done; C=$(sed -n 's/^Invite code: //p' "$D/inv")
-  "$S" --folder "$D/b" join "$C" --name b > "$D/ent" 2>&1 & local E=$!
+  "$S" --folder "$D/b" join "$C" --name b <<< y > "$D/ent" 2>&1 & local E=$!
   for _ in $(seq 1500); do grep -qs "Check number" "$D/inv" && break; sleep 0.2; done; echo y >&$W; wait $E
   "$S" --folder "$D/a" expose "$P" >/dev/null
   for _ in $(seq "$ROUNDS"); do "$S" --folder "$D/b" start > "$D/b.log" 2>&1 & A2=$!   # a new path every round

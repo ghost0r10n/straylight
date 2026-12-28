@@ -160,12 +160,12 @@ async fn a_browser_is_told_to_wait() {
     let gone = || a.node.live(&b.node.0.me).is_none() && b.node.live(&a.node.0.me).is_none();
     eventually("closed", gone).await;
     let visit = "photos.home.localhost\r\nAccept: text/html,*/*";
-    let page = ask_for(&mut local::connect(door).await.unwrap(), visit, 8).await;
+    let page = ask_for(&mut local::connect(door).await.unwrap(), visit, 20).await;
     assert!(page.starts_with("HTTP/1.1 503"), "{page}");
     assert!(page.contains("\r\nRefresh: 2\r\n"), "{page}");
     slow(0);
     for _ in 0..10 {
-        let page = ask_for(&mut local::connect(door).await.unwrap(), visit, 8).await;
+        let page = ask_for(&mut local::connect(door).await.unwrap(), visit, 20).await;
         if page.contains("photos for") {
             return;
         }

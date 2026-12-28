@@ -11,7 +11,7 @@ use serde::Serialize;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
-use straylight::{Joining, Node};
+use straylight::Node;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::oneshot;
@@ -20,7 +20,7 @@ use tokio::sync::oneshot;
 struct View {
     /// off, starting, on
     pc: &'static str,
-    /// out, joining, confirm, starting, in, removed
+    /// out, joining, confirm, waiting, starting, in, removed
     laptop: &'static str,
     tor_pc: String,
     tor_laptop: String,
@@ -39,6 +39,8 @@ struct Demo {
     pc: Option<Node>,
     laptop: Option<Node>,
     confirm: Option<oneshot::Sender<bool>>,
+    /// the same question, on the laptop
+    same: Option<oneshot::Sender<bool>>,
     /// changes at every restart, so old work does not touch the new state
     run: u32,
     laptops: u32,
@@ -161,16 +163,16 @@ async fn act(app: &App, what: &str) -> Result<()> {
                     }
                     let dir = me.folder(LAPTOP, run * 1000 + n);
                     let shown = me.clone();
-                    Node::join(&dir, &code, LAPTOP, move |step| {
-                        let Joining::Number(number) = step else {
-                            return;
-                        };
+                    let same = move |number| {
+                        let (tx, rx) = oneshot::channel();
                         shown.update(run, |d| {
-                            d.view.number_laptop = number.into();
+                            d.view.number_laptop = number;
                             d.view.laptop = "confirm";
+                            d.same = Some(tx);
                         });
-                    })
-                    .await?;
+                        async { rx.await.unwrap_or(false) }
+                    };
+                    Node::join(&dir, &code, LAPTOP, |_| {}, same).await?;
                     me.update(run, |d| {
                         d.view.laptop = "starting";
                         d.view.number_laptop.clear();
@@ -195,6 +197,12 @@ async fn act(app: &App, what: &str) -> Result<()> {
                 .take()
                 .context("nobody is asking to join")?;
             let _ = tx.send(what == "confirm");
+        }
+        "same" | "differs" => {
+            let mut d = app.lock();
+            let tx = d.same.take().context("the laptop is not joining")?;
+            let _ = tx.send(what == "same");
+            d.view.laptop = "waiting";
         }
         "photos" => {
             let pc = pc.context("create the network first")?;

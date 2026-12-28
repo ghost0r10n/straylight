@@ -1,5 +1,8 @@
 use super::*;
 
+/// What keeping an early piece costs, besides its bytes: many tiny ones must hit the limit too.
+const PIECE_COST: usize = 64;
+
 pub(super) struct Lane {
     /// first byte, length, bytes this lane had sent by its end
     pieces: VecDeque<(u64, u64, u64)>,
@@ -68,6 +71,7 @@ pub(super) struct State {
     pub(super) inbox: VecDeque<u8>,
     /// received too early, something is missing before
     early: BTreeMap<u64, Vec<u8>>,
+    /// with [`PIECE_COST`] for each
     early_bytes: usize,
     pub(super) got: u64,
     pub(super) used: u64,
@@ -194,7 +198,7 @@ impl State {
         } as u64;
         let end = at.checked_add(b.len() as u64);
         let end = end.ok_or(Error::Security("impossible piece"))?;
-        if end <= self.got {
+        if b.is_empty() || end <= self.got {
             return Ok(());
         }
         if self.in_ended || self.end_at.is_some_and(|e| end > e) || end > self.used + limit {
@@ -205,12 +209,12 @@ impl State {
                 return Err(Error::Security("missing bytes"));
             }
             if self.early.get(&at).is_none_or(|x| x.len() < b.len()) {
-                self.early_bytes += b.len();
+                self.early_bytes += b.len() + PIECE_COST;
                 if self.early_bytes > 2 * WIDE_WINDOW {
                     return Err(Error::Security("too many bytes"));
                 }
                 let old = self.early.insert(at, b.to_vec());
-                self.early_bytes -= old.map_or(0, |x| x.len());
+                self.early_bytes -= old.map_or(0, |x| x.len() + PIECE_COST);
             }
             return Ok(());
         }
@@ -219,7 +223,7 @@ impl State {
             && *e.key() <= self.got
         {
             let (at, b) = e.remove_entry();
-            self.early_bytes -= b.len();
+            self.early_bytes -= b.len() + PIECE_COST;
             self.append(at, &b);
         }
         self.maybe_ended();
@@ -333,7 +337,16 @@ mod tests {
         // overlapping pieces would make us keep the same bytes many times
         let b = vec![0; CHUNK];
         let r = (1..5000u64).try_for_each(|at| s.received(at, &b));
-        assert!(r.is_err() && s.early_bytes <= 2 * WIDE_WINDOW + CHUNK);
+        assert!(r.is_err() && s.early_bytes <= 2 * WIDE_WINDOW + CHUNK + PIECE_COST);
+        for size in [0, 1] {
+            let mut s = State {
+                accepts_wide: true,
+                ..State::default()
+            };
+            let r = (1..WIDE_WINDOW as u64).try_for_each(|at| s.received(at, &vec![0; size]));
+            assert_eq!(r.is_ok(), size == 0);
+            assert!(s.early.len() <= 2 * WIDE_WINDOW / PIECE_COST + 1);
+        }
     }
     #[test]
     fn what_a_dead_lane_carried_is_sent_again() {

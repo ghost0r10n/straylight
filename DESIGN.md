@@ -25,7 +25,7 @@ Keys live in files only the user can read, never in the logs. They do not protec
 ## Invite
 1. The owner creates a code: it works once and expires in 10 minutes (the first connection can take 2).
 2. The code leads to a temporary address, used only for invites.
-3. Both screens show the same 6-digit number; the owner compares and confirms. Someone who steals the code and gets in the middle has a one in a million chance that the numbers match, each time they are drawn.
+3. Both screens show the same 6-digit number, and it is confirmed on both. The owner keeps strangers out; the new device makes sure that it is not entering the network of a thief of the code who answered first, and saves nothing before the yes. Someone who steals the code and gets in the middle has a one in a million chance that the numbers match, each time they are drawn.
 4. The new device enters the signed list. The temporary address disappears.
 
 **If the line drops halfway** the new device calls again, with the same key. If the owner already has its number, they carry on from there and the number does not change; otherwise they draw a new one. Each side draws at most 3 numbers for each code, then the invite is void: someone in the middle could otherwise hang up and try again until two numbers happen to match. While the owner decides, their device says every 10 seconds that it is still there; after 35 seconds of silence the new one calls again. Each waits up to 3 minutes for the other to come back. Once in, the new device keeps saying so, for up to 3 minutes, until the owner has heard; the owner stays reachable for one more minute, for that device only, to repeat its last word.
@@ -38,7 +38,7 @@ If nobody can find the invite, the temporary address restarts after 1 or 2 minut
 - The owner signs a new list with a higher number. An older list is always refused.
 - Connected devices receive it and close their links to the removed one at once. Devices also pass it on to each other.
 - Every remaining device picks a new random address. The old one goes off when everyone knows the new one, after 30 minutes at most.
-- **Limit:** a device that was off does not know until it meets an updated one. When it comes back it first asks the others for the list, then accepts links. If it only finds the removed device it cannot notice: `list` shows how old the list is.
+- **Limit:** a device that was off does not know until it meets an updated one. When it comes back it first asks the others for the list, then accepts links. If it only finds the removed device it cannot notice, for as long as that lasts, and keeps letting it in: `list` shows how old the list is. Refusing everybody until an updated device answers would close this, but two devices alone could no longer talk whenever the others are off.
 - Whoever returns after a long absence only knows dead addresses: the others call it, with waits of up to 5 minutes. If two devices are left without an up-to-date acquaintance in common, they find each other only when one returns.
 - Removing does not erase what the device already copied.
 

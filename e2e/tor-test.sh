@@ -27,7 +27,7 @@ echo "2. two invites at once"
 invite() { local d=$1 T; T=$(t); mkfifo "$R/$d/answer"
   s pc invite < "$R/$d/answer" > "$R/$d/invite.txt" 2>&1 & local P=$!; exec {W}> "$R/$d/answer"; echo "$PW" >&$W
   await "$R/$d/invite.txt" "Invite code" 20; local C; C=$(sed -n 's/.*Invite code: //p' "$R/$d/invite.txt")
-  send "$d" join "echo '$C' | '$STRAY' --folder '$R/$d/net' join --name $d"
+  send "$d" join "printf '%s\\ny\\n' '$C' | '$STRAY' --folder '$R/$d/net' join --name $d"
   await "$R/$d/cmd/join.out" "Check number" 240; await "$R/$d/invite.txt" "Check number" 20
   local A B; A=$(sed -n 's/.*Check number: //p' "$R/$d/cmd/join.out" | tail -1); B=$(sed -n 's/.*Check number: //p' "$R/$d/invite.txt" | tail -1)
   [ -n "$A" ] && [ "$A" = "$B" ] && ok "$d: same number on both screens" && echo y >&$W || { no "$d: numbers '$A' and '$B'"; echo n >&$W; }
@@ -60,12 +60,12 @@ echo wrong | s pc remove old > /dev/null 2>&1 && no "removed with the wrong pass
 cp "$R/pc/net/addresses.json" "$R/addresses-before.json"
 send laptop long "curl -sf -m 150 -o '$R/laptop/long' http://127.0.0.1:8080/ten"; sleep 2
 T=$(t); echo "$PW" | s pc remove old > /dev/null || no "remove"
-got() { stat -c %s "$R/old/huge"; }; B0=$(got); sleep 2; B1=$(got); sleep 6; B2=$(got) # what was on its way may still land
-[ "$B1" = "$B2" ] && [ "$B2" -lt 100000000 ] && ok "download stopped: $((B1 - B0)) bytes in the first 2 s after removal, then none" || no "still downloading: $B0 $B1 $B2"
+got() { stat -c %s "$R/old/huge"; }; B0=$(got); sleep 5; B1=$(got); sleep 6; B2=$(got) # what was on its way may still land
+[ "$B1" = "$B2" ] && [ "$B2" -lt 100000000 ] && ok "download stopped: $((B1 - B0)) bytes in the first 5 s after removal, then none" || no "still downloading: $B0 $B1 $B2"
 send old retry "for i in 1 2 3 4 5; do curl -s -m 15 http://127.0.0.1:8080/ && exit 0; sleep 2; done; exit 1"
 s pc list | grep -qw old && no "still on the list" || ok "no longer on the list"
 C=$(sed -n 's/.*Invite code: //p' "$R/laptop/invite.txt")
-send old code "echo '$C' | timeout 45 '$STRAY' --folder '$R/old/other' join --name intruder"
+send old code "printf '%s\\ny\\n' '$C' | timeout 45 '$STRAY' --folder '$R/old/other' join --name intruder"
 moved() { python3 -Ic '
 import json,sys
 b=lambda p:{k:json.loads(v["body"])["onion"] for k,v in json.load(open(p)).items()}

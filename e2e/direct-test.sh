@@ -106,7 +106,7 @@ send pc web "mkdir -p '$R/pc/www'; cd '$R/pc/www'; echo hi > index.html; head -c
 for d in laptop old; do
   mkfifo "$R/$d/answer"; s pc invite < "$R/$d/answer" > "$R/$d/invite.txt" 2>&1 & I=$!; exec {W}> "$R/$d/answer"
   await "$R/$d/invite.txt" "Invite code" 20; C=$(sed -n 's/.*Invite code: //p' "$R/$d/invite.txt")
-  send $d join "echo '$C' | '$(bin $d)' --folder '$R/$d/net' join --name $d"; await "$R/$d/invite.txt" "Check number" 240; echo y >&$W; wait $I
+  send $d join "printf '%s\\ny\\n' '$C' | '$(bin $d)' --folder '$R/$d/net' join --name $d"; await "$R/$d/invite.txt" "Check number" 240; echo y >&$W; wait $I
   result $d join 60 && ok "$d is in" || no "$d: join"
 done
 start laptop "" & start old "" & wait %?laptop %?old 2>/dev/null; sleep 1

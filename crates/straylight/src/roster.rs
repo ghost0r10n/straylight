@@ -112,6 +112,7 @@ impl SignedRoster {
             return Err(Error::Security("list from another network"));
         }
         let g: Genesis = serde_json::from_str(&self.genesis)?;
+        check_name(&g.name)?;
         let (owner, epoch) = match &self.handover {
             None => (g.owner, 0),
             Some(h) => {
@@ -315,6 +316,27 @@ pub(crate) mod tests {
         }
         let (other, ..) = network();
         assert!(other.signed.verify(Some(&r.network)).is_err());
+    }
+    /// It ends up on terminals and web pages.
+    #[test]
+    fn a_strange_network_name_is_refused() {
+        let (r, owner, _) = network();
+        for name in ["\u{1b}[2J", "<img src=x>", "", "house"] {
+            let mut g: Genesis = serde_json::from_str(&r.signed.genesis).unwrap();
+            g.name = name.into();
+            let genesis = serde_json::to_string(&g).unwrap();
+            let mut b: Body = serde_json::from_str(&r.signed.list.body).unwrap();
+            b.network = BASE32_NOPAD.encode(&Sha256::digest(
+                [b"straylight/1/network\0", genesis.as_bytes()].concat(),
+            ));
+            let list = Signed::new(&owner, "list", serde_json::to_string(&b).unwrap());
+            let signed = SignedRoster {
+                genesis,
+                handover: None,
+                list,
+            };
+            assert_eq!(signed.verify(None).is_ok(), name == "house", "{name:?}");
+        }
     }
     #[test]
     fn recovery_replaces_the_owner() {
