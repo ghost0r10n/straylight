@@ -78,7 +78,11 @@ stray start
 ```
 The same number appears on both screens. If it matches, confirm on the home computer.
 
-**4. Use a service.** If the home computer runs a site or a program on port 8080:
+**4. Use a service.** If you have nothing to share yet, open another terminal on the home computer, go into a folder you want to see from the laptop, and leave this running:
+```
+python3 -m http.server 8080 --bind 127.0.0.1
+```
+Any site or program on a port works the same way. Here it is 8080:
 ```
 stray expose 8080              # on the home computer
 stray connect home-pc:8080 --as photos     # on the laptop
@@ -119,7 +123,7 @@ Now the page is at `https://photos.home.internal`. The command makes a certifica
 - **It is not for people who would be in danger if discovered.** There is research on how to trace, with time and means, someone who keeps a service running on Tor. We use the strongest defence Tor offers, but nobody can promise it is enough.
 - **It does not fix an infected device**, and it does not defend you from someone you invited.
 - **Web pages from your other devices** can reveal your Internet address to whoever runs them. Open them only if you trust that device.
-- Other programs on your computer can use the services you opened with `connect`.
+- Other programs on your computer can use the services you opened with `connect`. A hostile website open in your browser can try to reach them too: names like `photos.home.localhost` turn away a site that pretends to be this computer, plain ports like `127.0.0.1:8080` do not. Keep a login on what matters.
 - A device that is off does not learn at once that another was removed. It finds out when it comes back, which can take a few minutes.
 - Whatever a device already copied stays with it after you remove it.
 
