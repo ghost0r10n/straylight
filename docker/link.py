@@ -81,6 +81,7 @@ def invite():
     ours = expect(host, r"Check number: (.+)")
     if ours != theirs:
         sys.exit("the two check numbers differ")
+    say(guest, "y")  # from beta.2 the new device asks too
     say(host, "y")
     for process in (host, guest):
         expect(process, r"(Done:)")
