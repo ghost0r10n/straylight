@@ -1,0 +1,22 @@
+@font-face{font-family:Shantell;src:url({{root}}shantell.woff2) format("woff2");font-weight:300 800;font-display:swap}
+:root{--ink:#16181d;--soft:#5a5f69;--light:#ffd92e;--pen:#2450cf;color-scheme:light}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:#fff;color:var(--ink);font:400 1.2rem/1.55 Shantell,"Comic Neue","Segoe Print",system-ui,sans-serif;overflow-x:hidden}
+h1,h2,h3,p,ul,ol,figure{margin:0;padding:0}
+a{color:var(--pen);text-underline-offset:4px;text-decoration-thickness:2px}
+:focus-visible{outline:3px dashed var(--pen);outline-offset:5px}
+.w{width:min(1120px,100% - 44px);margin-inline:auto}
+nav{position:relative;z-index:3;display:flex;justify-content:space-between;align-items:center;gap:20px;padding:22px 0;font-weight:700}
+nav a{white-space:nowrap}nav svg{display:block;flex:none;height:44px;width:auto;margin-left:-4px}
+nav div{display:flex;gap:28px}nav div a{color:inherit}
+h1,h2{font-variation-settings:"BNCE" 12,"INFM" 100;letter-spacing:-.02em;text-wrap:balance;font-weight:800}
+.btn{display:inline-block;background:var(--ink);color:#fff;text-decoration:none;font-weight:700;padding:13px 24px;border-radius:14px 9px 16px 8px/9px 15px 8px 14px;transition:transform .15s}
+.btn:hover{transform:rotate(-1.5deg)}
+.box{position:relative;padding:20px 24px;isolation:isolate}
+.box::before{content:"";position:absolute;inset:0;border:3.5px solid var(--ink);border-radius:18px 10px 20px 9px/10px 19px 9px 17px;filter:url(#hand);z-index:-1;background:#fff}
+pre{margin:0;overflow-x:auto;font:500 1rem/1.7 ui-monospace,Menlo,Consolas,monospace}
+pre b{background:linear-gradient(#0000 45%,var(--light) 45% 92%,#0000 92%);font-weight:700}pre i{color:var(--soft);font-style:normal}
+code{font:500 .92em ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+footer{padding:34px 0 50px;font-size:1.05rem;color:var(--soft)}footer p+p{margin-top:6px}
+.langs{display:flex;justify-content:flex-end;gap:20px;padding-top:14px;font-size:1rem;font-weight:600}.langs a{color:var(--soft);padding:4px 0}.langs [aria-current]{color:var(--ink);text-decoration:none;background:linear-gradient(#0000 55%,var(--light) 55% 94%,#0000 94%)}

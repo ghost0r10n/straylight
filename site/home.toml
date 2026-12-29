@@ -1,0 +1,547 @@
+# Every sentence of the home page, in each language. After a change: python3 site/build.py
+# **bold**, `command` and [link](address) work inside the sentences.
+
+[title]
+en = "Straylight: your own private network"
+it = "Straylight: la tua rete privata"
+es = "Straylight: tu propia red privada"
+
+[description]
+en = "Your own private network, with no company in the middle. Reach your apps, photos and files at home from anywhere, over Tor."
+it = "La tua rete privata, senza aziende in mezzo. Raggiungi da ovunque le app, le foto e i file che hai a casa, attraverso Tor."
+es = "Tu propia red privada, sin empresas en medio. Llega desde cualquier sitio a las aplicaciones, fotos y archivos que tienes en casa, a través de Tor."
+
+[og_title]
+en = "Your own private network. No company in the middle."
+it = "La tua rete privata. Nessuna azienda in mezzo."
+es = "Tu propia red privada. Ninguna empresa en medio."
+
+[og_description]
+en = "Reach your apps, photos and files at home from anywhere. No open ports, no account: just Tor, and the devices you invite."
+it = "Raggiungi da ovunque le app, le foto e i file che hai a casa. Nessuna porta aperta, nessun account: solo Tor, e i dispositivi che inviti."
+es = "Llega desde cualquier sitio a tus aplicaciones, fotos y archivos de casa. Sin puertos abiertos, sin cuenta: solo Tor, y los dispositivos que invitas."
+
+[nav_label]
+en = "Main"
+it = "Principale"
+es = "Principal"
+
+[nav_languages]
+en = "Language"
+it = "Lingua"
+es = "Idioma"
+
+[nav_try]
+en = "Try it"
+it = "Provalo"
+es = "Pruébalo"
+
+[nav_how]
+en = "How it works"
+it = "Come funziona"
+es = "Cómo funciona"
+
+[nav_docs]
+en = "Guide"
+it = "Guida"
+es = "Guía"
+
+[hero_1]
+en = "Your own private network."
+it = "La tua rete privata."
+es = "Tu propia red privada."
+
+[hero_2]
+en = "No company in the middle."
+it = "Nessuna azienda in mezzo."
+es = "Ninguna empresa en medio."
+
+[hero_text]
+en = "**Take back the free network.** Reach your apps, photos and files at home from anywhere. No open ports, no account: just Tor, and the devices you invite."
+it = "**Riprenditi la rete libera.** Raggiungi da ovunque le app, le foto e i file che hai a casa. Nessuna porta aperta, nessun account: solo Tor, e i dispositivi che inviti."
+es = "**Recupera la red libre.** Llega desde cualquier sitio a tus aplicaciones, fotos y archivos de casa. Sin puertos abiertos, sin cuenta: solo Tor, y los dispositivos que invitas."
+
+[hero_button]
+en = "Try it in three steps"
+it = "Provalo in tre passi"
+es = "Pruébalo en tres pasos"
+
+[hero_film]
+en = "Watch it work, one minute"
+it = "Guardalo all’opera, un minuto"
+es = "Míralo en acción, un minuto"
+
+[hero_tiny]
+en = "Free and open source. For Linux, for now. Still a test version."
+it = "Gratis e open source. Per Linux, per ora. È ancora una versione di prova."
+es = "Gratis y de código abierto. Para Linux, por ahora. Todavía es una versión de prueba."
+
+[art_home]
+en = "A small block of flats at night. One window is lit: a computer smiles inside. A person in the street looks at a phone."
+it = "Un piccolo palazzo di notte. Una finestra è accesa: dentro un computer sorride. In strada una persona guarda il telefono."
+es = "Un pequeño edificio de noche. Hay una ventana encendida: dentro sonríe un ordenador. En la calle, una persona mira el teléfono."
+
+[film_title]
+en = "Watch it work"
+it = "Guardalo all’opera"
+es = "Míralo en acción"
+
+[film_lead]
+en = "Two computers, a notes app, and no open ports. One minute, no sound."
+it = "Due computer, un’app di appunti e nessuna porta aperta. Un minuto, senza audio, con le scritte in inglese."
+es = "Dos ordenadores, una aplicación de notas y ningún puerto abierto. Un minuto, sin sonido, con los textos en inglés."
+
+[film_label]
+en = "A home computer creates a network and invites a laptop. Both show the same number. The laptop opens the notes app that runs at home, and a note written on one appears on the other."
+it = "Un computer di casa crea una rete e invita un portatile. Tutti e due mostrano lo stesso numero. Il portatile apre l’app di appunti che gira a casa, e una nota scritta su uno compare sull’altro."
+es = "Un ordenador de casa crea una red e invita a un portátil. Los dos muestran el mismo número. El portátil abre la aplicación de notas que funciona en casa, y una nota escrita en uno aparece en el otro."
+
+[film_play]
+en = "Play the video"
+it = "Avvia il video"
+es = "Reproducir el vídeo"
+
+[film_small]
+en = "A real recording of two virtual machines, each on its own network, talking over Tor. Waits are shortened."
+it = "È la registrazione vera di due macchine virtuali, ognuna sulla propria rete, che si parlano attraverso Tor. Le attese sono accorciate."
+es = "Es una grabación real de dos máquinas virtuales, cada una en su propia red, que se hablan a través de Tor. Las esperas están acortadas."
+
+[start_title]
+en = "Now you"
+it = "Ora tocca a te"
+es = "Ahora tú"
+
+[start_lead]
+en = "You need two Linux computers and a terminal. [Download Straylight](docs/#install), then:"
+it = "Servono due computer Linux e un terminale. [Scarica Straylight](docs/#install), poi:"
+es = "Necesitas dos ordenadores con Linux y una terminal. [Descarga Straylight](docs/#install) y luego:"
+
+[at_home]
+en = "# home computer"
+it = "# computer di casa"
+es = "# ordenador de casa"
+
+[at_laptop]
+en = "# laptop"
+it = "# portatile"
+es = "# portátil"
+
+[then_open]
+en = "# then open"
+it = "# poi apri"
+es = "# y luego abre"
+
+[step1_title]
+en = "1. Create your network"
+it = "1. Crea la tua rete"
+es = "1. Crea tu red"
+
+[step1_text]
+en = "On the home computer. Write the recovery key on paper, in case that computer breaks."
+it = "Sul computer di casa. Scrivi su carta la chiave di recupero, nel caso quel computer si rompa."
+es = "En el ordenador de casa. Escribe en papel la clave de recuperación, por si ese ordenador se estropea."
+
+[step2_title]
+en = "2. Invite the laptop"
+it = "2. Invita il portatile"
+es = "2. Invita al portátil"
+
+[step2_text]
+en = "The code works once, for ten minutes. Both screens show the same number: check it, then say yes."
+it = "Il codice vale una volta sola, per dieci minuti. I due schermi mostrano lo stesso numero: controllalo, poi di’ di sì."
+es = "El código sirve una sola vez, durante diez minutos. Las dos pantallas muestran el mismo número: compruébalo y luego di que sí."
+
+[step3_title]
+en = "3. Open an app"
+it = "3. Apri un’app"
+es = "3. Abre una aplicación"
+
+[step3_text]
+en = "Say which port it uses and who may see it. On the laptop, give it a name you like and open it in the browser."
+it = "Di’ quale porta usa e chi può vederla. Sul portatile dalle un nome che ti piace e aprila nel browser."
+es = "Di qué puerto usa y quién puede verla. En el portátil, ponle un nombre que te guste y ábrela en el navegador."
+
+[start_domain]
+en = "**Want a nicer address?** On many Linux computers `stray domain` turns it into `https://photos.home.internal`, padlock included. No domain to buy."
+it = "**Vuoi un indirizzo più bello?** Su molti computer Linux `stray domain` lo trasforma in `https://photos.home.internal`, lucchetto compreso. Nessun dominio da comprare."
+es = "**¿Quieres una dirección más bonita?** En muchos ordenadores con Linux, `stray domain` la convierte en `https://photos.home.internal`, con candado incluido. Sin comprar ningún dominio."
+
+[start_networks]
+en = "**Home, and the office too?** One computer can be in several networks, each with its own keys and devices. `stray networks` shows them all."
+it = "**Casa, e anche l’ufficio?** Un computer può stare in più reti, ognuna con le sue chiavi e i suoi dispositivi. `stray networks` le mostra tutte."
+es = "**¿La casa y también la oficina?** Un ordenador puede estar en varias redes, cada una con sus claves y sus dispositivos. `stray networks` las muestra todas."
+
+[start_library]
+en = "**Building an app of your own?** Straylight is also a Rust library, so your app can carry its private network inside."
+it = "**Stai costruendo un’app tua?** Straylight è anche una libreria Rust: la tua app può portarsi dentro la sua rete privata."
+es = "**¿Estás creando tu propia aplicación?** Straylight es también una biblioteca de Rust: tu aplicación puede llevar dentro su red privada."
+
+[start_guide]
+en = "Read the guide"
+it = "Leggi la guida"
+es = "Lee la guía"
+
+[how1_title]
+en = "Usually, a company sits in the middle."
+it = "Di solito, in mezzo c’è un’azienda."
+es = "Normalmente, hay una empresa en medio."
+
+[how1_text]
+en = "Your things are at home, you are not. So somebody joins the two: it wants an account, and it can see who talks to whom."
+it = "Le tue cose sono a casa, tu no. Così qualcuno fa da tramite: vuole un account, e può vedere chi parla con chi."
+es = "Tus cosas están en casa y tú no. Así que alguien hace de intermediario: te pide una cuenta y puede ver quién habla con quién."
+
+[how1_art]
+en = "A clerk with a camera for a head sits at a huge desk between a block of flats and a person on a bench, holding their letters up to the light."
+it = "Un impiegato con una telecamera al posto della testa siede a un’enorme scrivania tra un palazzo e una persona su una panchina, e guarda le loro lettere in controluce."
+es = "Un empleado con una cámara en lugar de cabeza está sentado a una mesa enorme, entre un edificio y una persona en un banco, y mira sus cartas al trasluz."
+
+[how1_account]
+en = "ACCOUNT?"
+it = "ACCOUNT?"
+es = "¿CUENTA?"
+
+[how2_title]
+en = "There is another network. People say it’s a scary place."
+it = "C’è un’altra rete. Dicono che faccia paura."
+es = "Hay otra red. Dicen que da miedo."
+
+[how2_hint]
+en = "Look closer: rub the scribble away."
+it = "Guarda meglio: cancella lo scarabocchio."
+es = "Mira mejor: borra el garabato."
+
+[how2_text]
+en = "It is called Tor: thousands of computers lent by volunteers, so that people can talk without being watched. It was always meant for everyone."
+it = "Si chiama Tor: migliaia di computer prestati da volontari, perché le persone possano parlare senza essere osservate. È sempre stata pensata per tutti."
+es = "Se llama Tor: miles de ordenadores prestados por voluntarios, para que la gente pueda hablar sin que la vigilen. Siempre fue pensada para todos."
+
+[how2_art]
+en = "Seven ordinary people in a street at night, smiling, each holding a lantern."
+it = "Sette persone qualunque in una strada, di notte, sorridono: ognuna tiene una lanterna."
+es = "Siete personas corrientes en una calle, de noche, sonríen: cada una lleva un farol."
+
+[how3_title]
+en = "They pass your message from hand to hand."
+it = "Si passano il tuo messaggio di mano in mano."
+es = "Se pasan tu mensaje de mano en mano."
+
+[how3_text]
+en = "It runs sealed through ordinary cables, from one volunteer to the next, and nobody along the way sees the whole journey. [You could hold a lantern too.](#carry)"
+it = "Viaggia sigillato su cavi normali, da un volontario all’altro, e nessuno lungo la strada vede tutto il percorso. [Anche tu potresti tenere una lanterna.](#carry)"
+es = "Viaja sellado por cables normales, de un voluntario a otro, y nadie por el camino ve todo el recorrido. [Tú también podrías llevar un farol.](#carry)"
+
+[how3_art]
+en = "Three people with lanterns stand at the lit windows of their homes. An envelope slides along a wire from a home computer to each window, and on to a person with a laptop on a bench."
+it = "Tre persone con una lanterna stanno alle finestre illuminate delle loro case. Una busta scorre lungo un filo da un computer di casa a ogni finestra, fino a una persona con un portatile su una panchina."
+es = "Tres personas con faroles están en las ventanas iluminadas de sus casas. Un sobre se desliza por un cable desde un ordenador de casa a cada ventana, hasta una persona con un portátil en un banco."
+
+[how4_title]
+en = "At home, every window is closed until you open it."
+it = "A casa, ogni finestra resta chiusa finché non la apri tu."
+es = "En casa, cada ventana está cerrada hasta que tú la abres."
+
+[how4_text]
+en = "Host whatever you like: if it answers on a TCP port, it can live here. You choose what to open, and to whom. Try one."
+it = "Ospita quello che vuoi: se risponde su una porta TCP, può vivere qui. Scegli tu cosa aprire, e a chi. Provane una."
+es = "Aloja lo que quieras: si responde en un puerto TCP, puede vivir aquí. Tú eliges qué abrir y a quién. Prueba una."
+
+[how4_art]
+en = "A block of flats cut open: nine rooms, one app in each."
+it = "Un palazzo visto in sezione: nove stanze, un’app in ognuna."
+es = "Un edificio visto por dentro: nueve habitaciones, una aplicación en cada una."
+
+[room_photos]
+en = "photos"
+it = "foto"
+es = "fotos"
+
+[room_music]
+en = "music"
+it = "musica"
+es = "música"
+
+[room_films]
+en = "films"
+it = "film"
+es = "películas"
+
+[room_notes]
+en = "notes"
+it = "note"
+es = "notas"
+
+[room_chat]
+en = "chat"
+it = "chat"
+es = "chat"
+
+[room_app]
+en = "your app"
+it = "la tua app"
+es = "tu app"
+
+[room_code]
+en = "code"
+it = "codice"
+es = "código"
+
+[room_files]
+en = "files"
+it = "file"
+es = "archivos"
+
+[room_ai]
+en = "an AI"
+it = "un’IA"
+es = "una IA"
+
+[room_open]
+en = "Open: NAME"
+it = "Apri: NAME"
+es = "Abrir: NAME"
+
+[room_opened]
+en = "# the laptop can use “NAME”"
+it = "# il portatile può usare “NAME”"
+es = "# el portátil puede usar “NAME”"
+
+[room_closed]
+en = "# “NAME” is closed again"
+it = "# chiuso di nuovo: “NAME”"
+es = "# cerrado de nuevo: “NAME”"
+
+[vpn_title]
+en = "Why not just a VPN?"
+it = "Perché non una VPN e basta?"
+es = "¿Y por qué no una VPN y ya está?"
+
+[vpn_lead]
+en = "Because a VPN usually makes you choose: open a port to the Internet, or trust a company. Here you do neither."
+it = "Perché di solito una VPN ti fa scegliere: aprire una porta verso Internet, o fidarti di un’azienda. Qui non fai né l’uno né l’altro."
+es = "Porque una VPN normalmente te obliga a elegir: abrir un puerto a Internet o confiar en una empresa. Aquí no haces ninguna de las dos cosas."
+
+[vpn_usual]
+en = "A usual VPN"
+it = "Una VPN comune"
+es = "Una VPN corriente"
+
+[vpn_ports]
+en = "Open ports"
+it = "Porte aperte"
+es = "Puertos abiertos"
+
+[vpn_ports_usual]
+en = "One, on your router or on a server you rent, unless a company connects you"
+it = "Una, sul tuo router o su un server a noleggio, a meno che non ti colleghi un’azienda"
+es = "Uno, en tu router o en un servidor alquilado, salvo que te conecte una empresa"
+
+[vpn_ports_ours]
+en = "None. Your devices only call out"
+it = "Nessuna. I tuoi dispositivi chiamano solo verso l’esterno"
+es = "Ninguno. Tus dispositivos solo llaman hacia fuera"
+
+[vpn_firms]
+en = "Companies"
+it = "Aziende"
+es = "Empresas"
+
+[vpn_firms_usual]
+en = "Without an open port, one introduces your devices to each other, and you need its account"
+it = "Senza una porta aperta, è un’azienda a presentare i dispositivi tra loro, e ti serve il suo account"
+es = "Sin un puerto abierto, una empresa presenta tus dispositivos entre sí, y necesitas una cuenta suya"
+
+[vpn_firms_ours]
+en = "None, and no account"
+it = "Nessuna, e nessun account"
+es = "Ninguna, y sin cuenta"
+
+[vpn_reach]
+en = "What your devices can reach"
+it = "Cosa possono raggiungere i tuoi dispositivi"
+es = "A qué pueden llegar tus dispositivos"
+
+[vpn_reach_usual]
+en = "Often the whole computer, until you write rules"
+it = "Spesso tutto il computer, finché non scrivi delle regole"
+es = "A menudo a todo el ordenador, hasta que escribes reglas"
+
+[vpn_reach_ours]
+en = "Nothing, until you open one app"
+it = "Niente, finché non apri un’app"
+es = "A nada, hasta que abres una aplicación"
+
+[vpn_better_title]
+en = "Sometimes a VPN is the better choice"
+it = "A volte è meglio una VPN"
+es = "A veces es mejor una VPN"
+
+[vpn_better]
+en = "It is faster, it carries video calls and fast games, it has apps for phones, and the well-known ones have been checked by outside experts. Straylight has not, yet. And it does not hide which sites you visit: it only connects your own devices."
+it = "È più veloce, regge videochiamate e giochi veloci, ha app per il telefono, e le più note sono state controllate da esperti esterni. Straylight non ancora. E non nasconde quali siti visiti: collega solo i tuoi dispositivi tra loro."
+es = "Es más rápida, sirve para videollamadas y juegos rápidos, tiene aplicaciones para el móvil, y las más conocidas han sido revisadas por expertos externos. Straylight todavía no. Y no oculta qué sitios visitas: solo conecta tus propios dispositivos."
+
+[vpn_speed_title]
+en = "Need more speed?"
+it = "Ti serve più velocità?"
+es = "¿Necesitas más velocidad?"
+
+[vpn_speed]
+en = "Two devices that trust each other can talk directly, without Tor, when their networks allow it. It is off unless you ask for it on both. The price: each learns the other’s Internet address, and whoever runs your connection can see that they talk."
+it = "Due dispositivi che si fidano l’uno dell’altro possono parlarsi direttamente, senza Tor, quando le loro reti lo permettono. È spento finché non lo chiedi su tutti e due. Il prezzo: ognuno conosce l’indirizzo Internet dell’altro, e chi gestisce la tua connessione può vedere che si parlano."
+es = "Dos dispositivos que confían el uno en el otro pueden hablarse directamente, sin Tor, cuando sus redes lo permiten. Está apagado hasta que lo pides en los dos. El precio: cada uno conoce la dirección de Internet del otro, y quien gestiona tu conexión puede ver que se hablan."
+
+[limits_title]
+en = "The honest part"
+it = "La parte onesta"
+es = "La parte honesta"
+
+[yes_title]
+en = "It protects"
+it = "Protegge"
+es = "Protege"
+
+[yes_1]
+en = "What your devices say to each other. Nobody in between can read it."
+it = "Quello che i tuoi dispositivi si dicono. Nessuno in mezzo può leggerlo."
+es = "Lo que se dicen tus dispositivos. Nadie en medio puede leerlo."
+
+[yes_2]
+en = "The door. Whoever you did not invite stays out, even with the address."
+it = "La porta. Chi non hai invitato resta fuori, anche se ha l’indirizzo."
+es = "La puerta. Quien no has invitado se queda fuera, aunque tenga la dirección."
+
+[yes_3]
+en = "What comes after. Remove a device, and the others move to addresses it does not know."
+it = "Il dopo. Togli un dispositivo, e gli altri passano a indirizzi che lui non conosce."
+es = "Lo que viene después. Quita un dispositivo, y los demás pasan a direcciones que él no conoce."
+
+[yes_4]
+en = "Your Internet address. Your other devices do not get it from Straylight, unless you turn on a direct connection."
+it = "Il tuo indirizzo Internet. Straylight non lo dà agli altri tuoi dispositivi, a meno che tu non accenda un collegamento diretto."
+es = "Tu dirección de Internet. Straylight no se la da a tus otros dispositivos, salvo que actives una conexión directa."
+
+[no_title]
+en = "It does not"
+it = "I suoi limiti"
+es = "Sus límites"
+
+[no_1]
+en = "Make you invisible. Whoever runs your connection can see that you use Tor."
+it = "Non ti rende invisibile. Chi gestisce la tua connessione può vedere che usi Tor."
+es = "No te hace invisible. Quien gestiona tu conexión puede ver que usas Tor."
+
+[no_2]
+en = "Suit people who would be in danger if discovered."
+it = "Non è adatto a chi sarebbe in pericolo se scoperto."
+es = "No es adecuado para quien correría peligro si lo descubrieran."
+
+[no_3]
+en = "Fix an infected device, or defend you from someone you invited."
+it = "Non ripara un dispositivo infetto e non ti difende da chi hai invitato tu."
+es = "No arregla un dispositivo infectado ni te defiende de alguien a quien has invitado."
+
+[no_4]
+en = "Replace a fast connection. Over Tor, expect about half a megabyte per second, around one on big files, with a pause now and then."
+it = "Non sostituisce una connessione veloce. Su Tor aspettati circa mezzo megabyte al secondo, intorno a uno sui file grandi, con qualche pausa ogni tanto."
+es = "No sustituye a una conexión rápida. Por Tor, cuenta con medio megabyte por segundo, alrededor de uno con archivos grandes, y alguna pausa de vez en cuando."
+
+[limits_test]
+en = "**This is a test version.** No outside expert has reviewed its security yet, so do not rely on it for anything sensitive. If you know how to look for flaws, [we would love your eyes on it](https://github.com/ghost0r10n/straylight/blob/main/SECURITY.md). In some countries and on some networks Tor is blocked or forbidden: check first."
+it = "**Questa è una versione di prova.** Nessun esperto esterno ne ha ancora controllato la sicurezza, quindi non affidarle niente di delicato. Se sai cercare i difetti, [ci farebbe molto piacere che la guardassi](https://github.com/ghost0r10n/straylight/blob/main/SECURITY.md). In alcuni Paesi e su alcune reti Tor è bloccato o vietato: controlla prima."
+es = "**Esta es una versión de prueba.** Ningún experto externo ha revisado todavía su seguridad, así que no le confíes nada delicado. Si sabes buscar fallos, [nos encantaría que le echaras un ojo](https://github.com/ghost0r10n/straylight/blob/main/SECURITY.md). En algunos países y en algunas redes Tor está bloqueado o prohibido: compruébalo antes."
+
+[limits_data]
+en = "Straylight collects no data, and neither does this page."
+it = "Straylight non raccoglie dati, e nemmeno questa pagina."
+es = "Straylight no recoge datos, y esta página tampoco."
+
+[carry_title]
+en = "Now carry a lantern too"
+it = "Ora tieni una lanterna anche tu"
+es = "Ahora lleva tú también un farol"
+
+[carry_text]
+en = "Straylight works only because strangers lend their computers, and we want there to be more of them. The more lanterns, and the more different the hands that hold them, the faster the network gets and the harder it is to watch. For everyone."
+it = "Straylight funziona solo perché degli sconosciuti prestano i loro computer, e vogliamo che siano sempre di più. Più lanterne ci sono, e più sono diverse le mani che le tengono, più la rete diventa veloce e difficile da sorvegliare. Per tutti."
+es = "Straylight funciona solo porque hay desconocidos que prestan sus ordenadores, y queremos que sean cada vez más. Cuantos más faroles haya, y más distintas sean las manos que los llevan, más rápida será la red y más difícil de vigilar. Para todos."
+
+[carry_art]
+en = "Two people with lanterns, a cheering child and a cat."
+it = "Due persone con le lanterne, un bambino che esulta e un gatto."
+es = "Dos personas con faroles, un niño que lo celebra y un gato."
+
+[carry1_title]
+en = "From home"
+it = "Da casa"
+es = "Desde casa"
+
+[carry1_text]
+en = "Run Snowflake. It lends a little of your connection to people who live where Tor is blocked. No ports to open."
+it = "Accendi Snowflake. Presta un po’ della tua connessione a chi vive dove Tor è bloccato. Nessuna porta da aprire."
+es = "Enciende Snowflake. Presta un poco de tu conexión a quienes viven donde Tor está bloqueado. Sin abrir puertos."
+
+[carry1_button]
+en = "Lend a little"
+it = "Prestane un po’"
+es = "Presta un poco"
+
+[carry2_title]
+en = "With a server"
+it = "Con un server"
+es = "Con un servidor"
+
+[carry2_text]
+en = "Run a relay. It becomes one of the hands your message passes through."
+it = "Accendi un relay. Diventa una delle mani da cui passa il messaggio."
+es = "Enciende un repetidor. Se convierte en una de las manos por las que pasa el mensaje."
+
+[carry2_button]
+en = "Run a relay"
+it = "Accendi un relay"
+es = "Enciende un repetidor"
+
+[carry3_title]
+en = "With neither"
+it = "Se non puoi"
+es = "Si no puedes"
+
+[carry3_text]
+en = "Donate, and somebody else will keep a lantern lit for you."
+it = "Fai una donazione, e qualcun altro terrà accesa una lanterna per te."
+es = "Haz una donación, y otra persona mantendrá un farol encendido por ti."
+
+[carry3_button]
+en = "Donate to Tor"
+it = "Dona a Tor"
+es = "Dona a Tor"
+
+[carry_small]
+en = "Good to know: whoever lends a connection shows its Internet address. A relay’s address is on a public list, and the people Snowflake helps can see yours. Keep it on a different machine from Straylight, which never does any of this by itself."
+it = "Da sapere: chi presta una connessione ne mostra l’indirizzo Internet. Quello di un relay sta in un elenco pubblico, e le persone aiutate da Snowflake possono vedere il tuo. Tienilo su una macchina diversa da quella di Straylight, che da solo non fa mai niente di tutto questo."
+es = "Conviene saberlo: quien presta una conexión muestra su dirección de Internet. La de un repetidor está en una lista pública, y las personas a las que ayuda Snowflake pueden ver la tuya. Tenlo en una máquina distinta de la de Straylight, que nunca hace nada de esto por su cuenta."
+
+[foot_licence]
+en = "Free software, under the MIT or Apache-2.0 licence. [Source code](https://github.com/ghost0r10n/straylight)"
+it = "Software libero, con licenza MIT o Apache-2.0. [Codice sorgente](https://github.com/ghost0r10n/straylight)"
+es = "Software libre, con licencia MIT o Apache-2.0. [Código fuente](https://github.com/ghost0r10n/straylight)"
+
+[foot_tor]
+en = "Tor™ is a trademark of [The Tor Project](https://www.torproject.org/); all rights reserved. Straylight is an independent project: it is not endorsed or sponsored by, or affiliated with, The Tor Project."
+it = "Tor™ è un marchio di [The Tor Project](https://www.torproject.org/); tutti i diritti riservati. Straylight è un progetto indipendente: non è approvato né sponsorizzato da The Tor Project, né affiliato ad esso."
+es = "Tor™ es una marca de [The Tor Project](https://www.torproject.org/); todos los derechos reservados. Straylight es un proyecto independiente: no está avalado ni patrocinado por The Tor Project, ni afiliado a él."
+
+[docs_title]
+en = "Straylight: the guide"
+it = "Straylight: la guida"
+es = "Straylight: la guía"
+
+[docs_description]
+en = "How to install Straylight, connect two devices, open a service and fix common problems."
+it = "Come installare Straylight, collegare due dispositivi, aprire un servizio e risolvere i problemi comuni."
+es = "Cómo instalar Straylight, conectar dos dispositivos, abrir un servicio y resolver los problemas más comunes."
+
+[docs_index]
+en = "In this guide"
+it = "In questa guida"
+es = "En esta guía"

@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Straylight: la guía</title>
+<meta name="description" content="Cómo instalar Straylight, conectar dos dispositivos, abrir un servicio y resolver los problemas más comunes.">
+<link rel="canonical" href="https://ghost0r10n.github.io/straylight/es/docs/">
+<link rel="alternate" hreflang="en" href="https://ghost0r10n.github.io/straylight/docs/">
+<link rel="alternate" hreflang="it" href="https://ghost0r10n.github.io/straylight/it/docs/">
+<link rel="alternate" hreflang="es" href="https://ghost0r10n.github.io/straylight/es/docs/">
+<link rel="alternate" hreflang="x-default" href="https://ghost0r10n.github.io/straylight/docs/">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../../favicon-32.png" sizes="32x32" type="image/png">
+<style>
+@font-face{font-family:Shantell;src:url(../../shantell.woff2) format("woff2");font-weight:300 800;font-display:swap}
+:root{--ink:#16181d;--soft:#5a5f69;--light:#ffd92e;--pen:#2450cf;color-scheme:light}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:#fff;color:var(--ink);font:400 1.2rem/1.55 Shantell,"Comic Neue","Segoe Print",system-ui,sans-serif;overflow-x:hidden}
+h1,h2,h3,p,ul,ol,figure{margin:0;padding:0}
+a{color:var(--pen);text-underline-offset:4px;text-decoration-thickness:2px}
+:focus-visible{outline:3px dashed var(--pen);outline-offset:5px}
+.w{width:min(1120px,100% - 44px);margin-inline:auto}
+nav{position:relative;z-index:3;display:flex;justify-content:space-between;align-items:center;gap:20px;padding:22px 0;font-weight:700}
+nav a{white-space:nowrap}nav svg{display:block;flex:none;height:44px;width:auto;margin-left:-4px}
+nav div{display:flex;gap:28px}nav div a{color:inherit}
+h1,h2{font-variation-settings:"BNCE" 12,"INFM" 100;letter-spacing:-.02em;text-wrap:balance;font-weight:800}
+.btn{display:inline-block;background:var(--ink);color:#fff;text-decoration:none;font-weight:700;padding:13px 24px;border-radius:14px 9px 16px 8px/9px 15px 8px 14px;transition:transform .15s}
+.btn:hover{transform:rotate(-1.5deg)}
+.box{position:relative;padding:20px 24px;isolation:isolate}
+.box::before{content:"";position:absolute;inset:0;border:3.5px solid var(--ink);border-radius:18px 10px 20px 9px/10px 19px 9px 17px;filter:url(#hand);z-index:-1;background:#fff}
+pre{margin:0;overflow-x:auto;font:500 1rem/1.7 ui-monospace,Menlo,Consolas,monospace}
+pre b{background:linear-gradient(#0000 45%,var(--light) 45% 92%,#0000 92%);font-weight:700}pre i{color:var(--soft);font-style:normal}
+code{font:500 .92em ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+footer{padding:34px 0 50px;font-size:1.05rem;color:var(--soft)}footer p+p{margin-top:6px}
+.langs{display:flex;justify-content:flex-end;gap:20px;padding-top:14px;font-size:1rem;font-weight:600}.langs a{color:var(--soft);padding:4px 0}.langs [aria-current]{color:var(--ink);text-decoration:none;background:linear-gradient(#0000 55%,var(--light) 55% 94%,#0000 94%)}
+body{font:400 1.08rem/1.6 system-ui,"Segoe UI",Roboto,"Noto Sans",sans-serif;overflow-x:clip}
+nav,.langs,h1,h2,h3,aside,footer{font-family:Shantell,"Comic Neue","Segoe Print",system-ui,sans-serif}
+.page{display:grid;grid-template-columns:230px minmax(0,1fr);gap:70px;padding-top:36px}
+aside>div{position:sticky;top:24px;max-height:calc(100vh - 48px);overflow-y:auto}
+aside h2{font-size:1.1rem;margin-bottom:10px;letter-spacing:0}
+aside ul{list-style:none;font-weight:600;line-height:1.35}aside a{display:block;padding:7px 0;color:var(--ink);text-decoration:none}aside a:hover{text-decoration:underline}
+main{max-width:760px}
+h1{font-size:clamp(2.6rem,5.3vw,4rem);line-height:1.05}h1+p{font-size:1.25rem;line-height:1.5}
+h2{font-size:clamp(1.8rem,3.4vw,2.4rem);line-height:1.15}h3{font-size:1.25rem;line-height:1.3;margin-top:30px}
+section{padding-top:64px;scroll-margin-top:-30px}
+main p,main ul,main ol,main .box,main table{margin-top:18px}h3+p{margin-top:6px}
+main ul,main ol{padding-left:1.3em}li+li{margin-top:8px}main li::marker{font-weight:700}
+main .box{padding:16px 22px}
+.note{border-left:7px solid var(--light);padding:2px 0 2px 18px}
+p code,li code,td code{background:#f1f0ec;padding:.1em .35em;border-radius:5px}
+table{width:100%;border-collapse:collapse;text-align:left}th,td{padding:12px 20px 12px 0;vertical-align:top;border-bottom:2px solid var(--ink)}td:first-child{width:44%}td+td code{white-space:nowrap}tr:last-child td{border:0}
+footer{margin-top:90px}
+@media(max-width:860px){.page{grid-template-columns:minmax(0,1fr);gap:0}aside>div{position:static;max-height:none}aside{border-bottom:3px solid var(--ink);padding-bottom:16px}aside ul{columns:2;column-gap:24px}aside li{break-inside:avoid}main{padding-top:36px}}
+@media(max-width:760px){nav svg{height:38px}nav div{gap:18px;font-size:1.05rem}main .box{padding:14px 15px}pre{font-size:.86rem}thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}table,tbody,tr,td{display:block}td,td:first-child{width:auto;border:0;padding:0}td+td{padding-top:5px}tr{border-bottom:2px solid var(--ink);padding:14px 0}tr:last-child{border:0}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+@media print{.langs,aside,nav div{display:none}.page{display:block}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="hand" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".022" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="6" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
+<header class="w">
+  <div class="langs" role="navigation" aria-label="Idioma"><a href="../../docs/" hreflang="en" lang="en">English</a><a href="../../it/docs/" hreflang="it" lang="it">Italiano</a><a href="../../es/docs/" hreflang="es" lang="es" aria-current=true>Español</a></div>
+  <nav aria-label="Principal"><a href="../" aria-label="Straylight"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 343 96" aria-hidden="true"><path fill="#14171c" d="M9 9h24v24h-24zM36 9h24v24h-24zM63 9h24v24h-24zM9 36h24v24h-24zM36 36h24v24h-24zM9 63h24v24h-24zM36 63h24v24h-24zM63 63h24v24h-24z"/><path fill="#f0b400" d="M63 36h24v24h-24z"/><path fill="#14171c" d="M126.39 65.69Q122.87 65.69 120.08 64.58Q117.3 63.48 115.61 61.33Q113.92 59.18 113.68 56.07H120.5Q120.73 58.18 122.21 59.35Q123.69 60.51 126.26 60.51Q128.77 60.51 130.2 59.53Q131.63 58.54 131.63 57.01Q131.63 55.7 130.58 54.9Q129.52 54.11 127.69 53.73L122.76 52.71Q118.63 51.85 116.48 49.75Q114.34 47.65 114.34 44.37Q114.34 41.72 115.78 39.73Q117.21 37.73 119.83 36.61Q122.45 35.5 125.98 35.5Q129.48 35.5 132.14 36.67Q134.8 37.85 136.32 39.99Q137.84 42.14 137.93 45.11H131.44Q131.41 43.19 129.95 41.92Q128.5 40.65 126.14 40.65Q123.87 40.65 122.55 41.67Q121.23 42.68 121.23 44.16Q121.23 45.45 122.25 46.26Q123.28 47.07 125.07 47.47L130.27 48.54Q134.57 49.45 136.6 51.38Q138.62 53.32 138.62 56.49Q138.62 59.3 137.05 61.37Q135.49 63.44 132.72 64.56Q129.96 65.69 126.39 65.69ZM156.9 36.12V41.67H139.05V36.12ZM144.1 28.25H151.01V56.72Q151.01 58.25 151.64 58.85Q152.26 59.45 153.94 59.45Q154.61 59.45 155.48 59.45Q156.36 59.45 156.9 59.45V65Q156.18 65 155.02 65Q153.86 65 152.74 65Q148.31 65 146.2 63.22Q144.1 61.43 144.1 57.72ZM159.54 65V36.12H166.2V40.92H166.29Q167.08 38.43 168.78 37.14Q170.49 35.84 173.29 35.84Q173.98 35.84 174.55 35.88Q175.12 35.91 175.54 35.95V42.07Q175.15 42.02 174.23 41.94Q173.3 41.86 172.28 41.86Q170.65 41.86 169.33 42.61Q168 43.36 167.23 44.87Q166.46 46.37 166.46 48.64V65ZM186.62 65.47Q183.74 65.47 181.49 64.5Q179.24 63.54 177.94 61.61Q176.64 59.68 176.64 56.81Q176.64 54.34 177.56 52.73Q178.49 51.13 180.08 50.17Q181.67 49.22 183.72 48.72Q185.76 48.22 187.98 47.98Q190.67 47.68 192.24 47.45Q193.81 47.23 194.48 46.77Q195.16 46.31 195.16 45.33V45.11Q195.16 43.87 194.53 42.93Q193.9 41.98 192.72 41.44Q191.54 40.9 189.88 40.9Q188.22 40.9 186.95 41.44Q185.68 41.97 184.94 42.92Q184.2 43.87 184.09 45.1H177.46Q177.63 42.22 179.18 40.08Q180.74 37.94 183.5 36.74Q186.26 35.54 190.04 35.54Q192.85 35.54 195.08 36.22Q197.3 36.9 198.84 38.17Q200.39 39.45 201.19 41.26Q202 43.06 202 45.31V65H195.22V60.92H195.11Q194.43 62.2 193.34 63.24Q192.25 64.27 190.61 64.87Q188.97 65.47 186.62 65.47ZM188.32 60.36Q190.56 60.36 192.1 59.54Q193.64 58.72 194.42 57.35Q195.2 55.99 195.2 54.32V51.18Q194.88 51.39 194.25 51.58Q193.62 51.77 192.76 51.94Q191.9 52.12 190.9 52.28Q189.89 52.45 188.83 52.61Q187.36 52.81 186.11 53.29Q184.87 53.77 184.12 54.6Q183.36 55.43 183.36 56.74Q183.36 57.87 183.98 58.68Q184.59 59.49 185.7 59.93Q186.81 60.36 188.32 60.36ZM206.96 76.43V70.81H210.35Q211.29 70.81 211.93 70.49Q212.57 70.16 213.05 69.46Q213.52 68.76 213.93 67.63L214.99 64.84L203.85 36.12H211.16L216.46 51.18Q217.28 53.56 218.04 55.96Q218.79 58.35 219.5 60.75H217.58Q218.28 58.35 219.03 55.95Q219.79 53.55 220.61 51.18L225.88 36.12H233.11L220.19 69.75Q219.33 72.01 218.1 73.49Q216.86 74.97 215.21 75.7Q213.56 76.43 211.45 76.43Q210.35 76.43 209.21 76.43Q208.06 76.43 206.96 76.43ZM241.89 24.26V65H234.98V24.26ZM246.31 65V36.12H253.22V65ZM249.76 31.83Q247.99 31.83 246.81 30.7Q245.63 29.57 245.63 27.9Q245.63 26.23 246.81 25.11Q247.99 23.99 249.75 23.99Q251.52 23.99 252.7 25.11Q253.88 26.23 253.88 27.92Q253.88 29.58 252.7 30.7Q251.52 31.83 249.76 31.83ZM270.76 76.81Q266.94 76.81 264.17 75.7Q261.39 74.59 259.76 72.54Q258.13 70.48 257.73 67.67H264.5Q264.83 68.91 265.69 69.76Q266.56 70.61 267.85 71.05Q269.14 71.49 270.76 71.49Q273.99 71.49 275.77 69.74Q277.56 67.99 277.56 64.69V60.28H277.53Q276.61 61.96 275.3 63.05Q273.98 64.15 272.35 64.67Q270.72 65.19 268.81 65.19Q265.06 65.19 262.24 63.31Q259.42 61.42 257.86 58.09Q256.31 54.76 256.31 50.42Q256.31 46.04 257.88 42.68Q259.45 39.32 262.26 37.43Q265.08 35.54 268.77 35.54Q270.66 35.54 272.29 36.06Q273.93 36.59 275.28 37.67Q276.62 38.75 277.56 40.41H277.59V36.12H284.41V64.25Q284.41 68.72 282.63 71.49Q280.85 74.25 277.76 75.53Q274.67 76.81 270.76 76.81ZM270.44 59.5Q272.69 59.5 274.37 58.37Q276.04 57.24 276.96 55.17Q277.88 53.11 277.88 50.35Q277.88 47.57 276.96 45.51Q276.04 43.45 274.37 42.32Q272.69 41.19 270.44 41.19Q268.31 41.19 266.7 42.25Q265.09 43.31 264.19 45.35Q263.3 47.39 263.3 50.35Q263.3 53.28 264.19 55.33Q265.09 57.38 266.7 58.44Q268.31 59.5 270.44 59.5ZM295.75 48.67V65H288.83V24.26H295.75V43.47H294.28Q295.67 39.61 298.2 37.57Q300.74 35.54 304.5 35.54Q307.53 35.54 309.85 36.85Q312.17 38.16 313.48 40.7Q314.79 43.25 314.79 46.96V65H307.88V48.06Q307.88 44.87 306.36 43.24Q304.84 41.6 302.06 41.6Q300.25 41.6 298.82 42.34Q297.39 43.07 296.57 44.64Q295.75 46.2 295.75 48.67ZM334.48 36.12V41.67H316.64V36.12ZM321.68 28.25H328.59V56.72Q328.59 58.25 329.22 58.85Q329.85 59.45 331.53 59.45Q332.19 59.45 333.07 59.45Q333.94 59.45 334.48 59.45V65Q333.76 65 332.6 65Q331.45 65 330.32 65Q325.89 65 323.79 63.22Q321.68 61.43 321.68 57.72Z"/></svg></a>
+  <div><a href="../#start">Pruébalo</a><a href="https://github.com/ghost0r10n/straylight">GitHub</a></div></nav>
+</header>
+<div class="w page">
+<aside><div role="navigation" aria-labelledby="index"><h2 id="index">En esta guía</h2><ul><li><a href="#install">Instalar</a></li><li><a href="#connect">Conectar dos dispositivos</a></li><li><a href="#services">Abrir un servicio</a></li><li><a href="#devices">Ver y quitar dispositivos</a></li><li><a href="#networks">Más de una red</a></li><li><a href="#autostart">Iniciar con el ordenador</a></li><li><a href="#names">Tus propios nombres, con https</a></li><li><a href="#speed">Velocidad</a></li><li><a href="#recovery">Contraseña y clave de recuperación</a></li><li><a href="#limits">Qué no protege</a></li><li><a href="#trouble">Cuando algo no funciona</a></li><li><a href="#commands">Todos los comandos</a></li></ul></div></aside>
+<main>
+<h1>La guía</h1>
+<p>Desde cero hasta tu primera aplicación abierta, y después todo lo demás. Necesitas Linux y una terminal. El programa habla inglés: aquí verás qué significan sus mensajes.</p>
+<p class="note"><strong>Versión de prueba.</strong> Ningún experto externo ha revisado todavía su seguridad. No le confíes nada delicado.</p>
+<section id="install"><h2>Instalar</h2>
+<p>Descarga el archivo para tu ordenador desde la <a href="https://github.com/ghost0r10n/straylight/releases">página de versiones</a>: <code>x86_64</code> para casi todos los PC, <code>aarch64</code> para los ARM. Luego, en la carpeta donde lo guardaste:</p>
+<div class="box"><pre>tar -xf stray-*-linux-*.tar.gz
+sudo install stray-*-linux-*/stray /usr/local/bin/stray
+stray --version</pre></div>
+<p>Hazlo en los dos dispositivos. No necesita nada más, en cualquier Linux común desde 2018 más o menos. La versión ARM todavía no se ha probado.</p>
+<p>Sin permisos de administrador, sáltate la segunda línea y desde la carpeta extraída escribe <code>./stray</code> cada vez que leas <code>stray</code>.</p>
+<p>Para comprobar la descarga, en la misma página está <code>SHA256SUMS</code>. Para compilarlo tú, con Rust 1.92 o más reciente:</p>
+<div class="box"><pre>git clone https://github.com/ghost0r10n/straylight
+cd straylight
+cargo build --release</pre></div>
+<p>El programa queda en <code>target/release/stray</code>.</p>
+<p>Para actualizar, haz lo mismo con el archivo nuevo, y luego para y vuelve a iniciar Straylight. Tus redes se conservan.</p>
+</section><section id="connect"><h2>Conectar dos dispositivos</h2>
+<p>Los nombres son ejemplos: elige los tuyos, con letras minúsculas, cifras y guiones.</p>
+<p><strong>1. En el ordenador de casa</strong>, crea la red y déjala encendida:</p>
+<div class="box"><pre>stray <b>create</b> home --name home-pc
+stray <b>start</b></pre></div>
+<p>Puedes elegir una contraseña: hará falta para invitar y quitar dispositivos. Después verás la <strong>clave de recuperación</strong>, una sola vez. Escríbela en papel.</p>
+<p><strong>2. En otra terminal del ordenador de casa</strong>, crea una invitación:</p>
+<div class="box"><pre>stray <b>invite</b></pre></div>
+<p><strong>3. En el portátil</strong>, escribe el código cuando te lo pida:</p>
+<div class="box"><pre>stray <b>join</b> --name laptop</pre></div>
+<p><strong>4. En las dos pantallas aparece el mismo número.</strong> Compáralos y luego responde <code>y</code> (sí) en las dos. Si son distintos, responde <code>n</code>: otra persona tiene el código.</p>
+<p><strong>5. También en el portátil</strong>, enciende la red:</p>
+<div class="box"><pre>stray <b>start</b></pre></div>
+<p>El código sirve una sola vez, durante diez minutos. Es un secreto: dáselo solo a quien quieras dejar entrar.</p>
+</section><section id="services"><h2>Abrir un servicio</h2>
+<p>Sirve cualquier cosa que responda en un puerto TCP. Si todavía no tienes nada, entra en una carpeta del ordenador de casa y deja esto encendido:</p>
+<div class="box"><pre>python3 -m http.server 8080 --bind 127.0.0.1</pre></div>
+<p>En el ordenador de casa, ábrelo a todos tus dispositivos, o solo a algunos:</p>
+<div class="box"><pre>stray <b>expose</b> 8080
+stray <b>expose</b> 8080 --to laptop</pre></div>
+<p>En el portátil, conéctate y ponle un nombre:</p>
+<div class="box"><pre>stray <b>connect</b> home-pc:8080 --as photos</pre></div>
+<p>Ahora abre en el navegador la dirección que te muestra, normalmente <code>http://photos.home.localhost:7777</code>. Los programas que no son navegadores usan <code>127.0.0.1:8080</code>. Si ese puerto estaba ocupado, el comando te dice cuál ha elegido.</p>
+<p>Para elegir tú el puerto:</p>
+<div class="box"><pre>stray <b>connect</b> home-pc:8080 --port 9000</pre></div>
+<p>Para cerrar, en el portátil y en el ordenador de casa:</p>
+<div class="box"><pre>stray <b>connect</b> home-pc:8080 --close
+stray <b>expose</b> 8080 --close</pre></div>
+<p class="note">Una página web de otro dispositivo puede revelar tu dirección de Internet a quien la gestiona. Ábrela solo si confías en ese dispositivo.</p>
+</section><section id="devices"><h2>Ver y quitar dispositivos</h2>
+<div class="box"><pre>stray <b>list</b></pre></div>
+<p>Muestra quién está conectado, qué está abierto y las direcciones exactas. Otros programas pueden leer <code>stray list --json</code>.</p>
+<p>Para quitar un dispositivo, desde el ordenador del propietario:</p>
+<div class="box"><pre>stray <b>remove</b> laptop</pre></div>
+<p>Sus conexiones se cierran enseguida y los demás pasan a direcciones nuevas. Lo que ya copió se lo queda.</p>
+<p class="note">Un dispositivo que estaba apagado no puede saberlo. Después de quitar a alguien, enciende tus dispositivos de uno en uno, con el del propietario encendido.</p>
+</section><section id="networks"><h2>Más de una red</h2>
+<p>Cada red tiene sus claves, sus direcciones y sus dispositivos. Crea otra, o entra en ella, de la misma manera. Luego puedes verlas todas:</p>
+<div class="box"><pre>stray <b>networks</b></pre></div>
+<p>Si tienes más de una, di a cuál te refieres:</p>
+<div class="box"><pre>stray <b>start</b> -n office
+stray <b>invite</b> -n office</pre></div>
+<p>Si dos tienen el mismo nombre, la segunda pasa a ser <code>home-2</code>, solo en este ordenador.</p>
+<p>Para quitar una red de este ordenador, con sus claves:</p>
+<div class="box"><pre>stray <b>delete</b> office</pre></div>
+<p>Te pide que escribas su nombre, y no se puede deshacer. Si la red es de otra persona, pídele también que quite tu dispositivo.</p>
+</section><section id="autostart"><h2>Iniciar con el ordenador</h2>
+<p><code>stray start</code> dura mientras su terminal esté abierta. Para que la red vuelva sola, páralo con Ctrl-C y escribe, en Linux con systemd:</p>
+<div class="box"><pre>stray <b>autostart</b></pre></div>
+<p>Si tu sistema pide un administrador, te dice qué escribir. Repítelo después de actualizar o mover el programa. Para volver atrás:</p>
+<div class="box"><pre>stray <b>autostart</b> --off</pre></div>
+</section><section id="names"><h2>Tus propios nombres, con https</h2>
+<p>En Linux con systemd-resolved, las direcciones pueden perder el número de puerto y ganar el candado:</p>
+<div class="box"><pre>stray <b>domain</b></pre></div>
+<p>Crea un certificado, lo añade a Chromium y Firefox, y muestra una línea para ejecutar una sola vez como administrador. Después, la página está en <code>https://photos.home.internal</code>.</p>
+<ul><li>El certificado y su clave nunca salen de este ordenador, y solo valen para estos nombres.</li><li>Si tu navegador tiene su propio “DNS seguro”, apágalo o excluye tu dominio.</li><li>Una sola red por ordenador.</li><li>Necesita <code>certutil</code>: el paquete se llama <code>libnss3-tools</code>, <code>nss-tools</code> o <code>nss.tools</code>.</li></ul>
+<p>Para volver atrás:</p>
+<div class="box"><pre>stray <b>domain</b> --remove</pre></div>
+</section><section id="speed"><h2>Velocidad</h2>
+<p>Por Tor, cuenta con medio megabyte por segundo, alrededor de uno con archivos de 20 MB o más, y un segundo de espera aproximadamente. Va bien para documentos, fotos, sitios web y terminales. No para vídeo ni copias de seguridad grandes.</p>
+<p>Dos dispositivos que confían el uno en el otro también pueden hablarse <strong>directamente, sin Tor</strong>. Pídelo en los dos, nombrando al otro. En el ordenador de casa:</p>
+<div class="box"><pre>stray <b>start</b> --direct laptop</pre></div>
+<p>En el portátil:</p>
+<div class="box"><pre>stray <b>start</b> --direct home-pc</pre></div>
+<p>Si las redes lo permiten, <code>stray list</code> dice <code>DIRECT</code>. Si no, todo sigue por Tor.</p>
+<p><strong>A qué renuncias, solo con ese dispositivo:</strong> cada uno conoce la dirección de Internet del otro, para siempre, y quien gestiona tu conexión puede ver que os habláis. No se recuerda: inicia sin <code>--direct</code> y vuelve a ser solo Tor.</p>
+</section><section id="recovery"><h2>Contraseña y clave de recuperación</h2>
+<p>Para poner, cambiar o quitar la contraseña, para el programa y escribe:</p>
+<div class="box"><pre>stray <b>password</b></pre></div>
+<p><strong>¿Has perdido la contraseña, o el ordenador del propietario?</strong> En un dispositivo que siga en la red, con el programa parado:</p>
+<div class="box"><pre>stray <b>recover</b></pre></div>
+<p>Te pide la clave de recuperación y convierte ese dispositivo en el nuevo propietario. Después inícialo y quita el que has perdido.</p>
+<p>Quien tiene la clave de recuperación puede quedarse con la red. No se la des a nadie.</p>
+</section><section id="limits"><h2>Qué no protege</h2>
+<ul><li><strong>No te hace invisible.</strong> Quien gestiona tu conexión puede ver que usas Tor.</li><li><strong>No es para quien correría peligro si lo descubrieran.</strong> Hay estudios sobre cómo localizar, con tiempo y medios, a quien mantiene un servicio en Tor.</li><li><strong>No arregla un dispositivo infectado</strong>, ni te defiende de alguien a quien has invitado.</li><li><strong>Los demás programas de tu ordenador</strong> pueden usar los servicios que abriste con <code>connect</code>. En lo que importa, mantén una contraseña.</li><li><strong>En algunos países y en algunas redes Tor está bloqueado o prohibido.</strong> Compruébalo antes. Esta versión no sabe saltarse los bloqueos.</li></ul>
+<p>La lista completa, para quien quiera los detalles, está en el <a href="https://github.com/ghost0r10n/straylight/blob/main/THREAT-MODEL.md">modelo de amenazas</a>, en inglés.</p>
+</section><section id="trouble"><h2>Cuando algo no funciona</h2>
+<h3>“Straylight is not running”</h3>
+<p>Straylight está apagado. Inicia <code>stray start</code> en otra terminal y déjala abierta, o usa <code>stray autostart</code>.</p>
+<h3>“Straylight is already running with this folder”</h3>
+<p>Ya está encendido, quizá se inició solo. Páralo con Ctrl-C en su terminal. Si se inicia solo, el mensaje te dice cómo pararlo.</p>
+<h3>“which network? Add --network NAME”</h3>
+<p>Este ordenador tiene más de una red. Añade <code>-n</code> y el nombre, por ejemplo <code>stray list -n home</code>.</p>
+<h3>El portátil sigue buscando el otro dispositivo</h3>
+<p>Normalmente tarda segundos, a veces unos minutos. Comprueba que en casa <code>stray start</code> y <code>stray invite</code> sigan encendidos. A los diez minutos el código caduca: crea otro.</p>
+<h3>Los números son distintos</h3>
+<p>Responde <code>n</code> en los dos y crea otra invitación. No ha entrado nadie.</p>
+<h3>La página no se abre</h3>
+<ol><li>Justo después de una invitación, espera un minuto.</li><li>Escribe <code>stray list</code> en los dos: ¿está conectado el otro dispositivo? ¿Está el puerto abierto para este?</li><li>En el ordenador de casa, ¿se abre la página en <code>http://127.0.0.1:8080</code>? Si no, el problema está en la aplicación, no en Straylight.</li></ol>
+<h3>“Tor cannot be reached”</h3>
+<p>No se puede llegar a Tor. Comprueba la conexión a Internet y el reloj del ordenador: Tor necesita la hora correcta. Algunas redes bloquean Tor. Straylight espera y vuelve a intentarlo, y nunca toma otro camino.</p>
+<h3>Otra cosa</h3>
+<p>Escríbenos en <a href="https://github.com/ghost0r10n/straylight/issues">GitHub</a>. No pegues nunca códigos de invitación ni claves de recuperación. Si es un fallo de seguridad, lee antes <a href="https://github.com/ghost0r10n/straylight/blob/main/SECURITY.md">SECURITY.md</a>.</p>
+</section><section id="commands"><h2>Todos los comandos</h2>
+<table><thead><tr><th scope="col">Comando</th><th scope="col">Qué hace</th></tr></thead><tbody><tr><td><code>stray create NETWORK --name DEVICE</code></td><td>Crea una red. Este dispositivo es su propietario</td></tr><tr><td><code>stray start</code></td><td>Mantiene encendido este dispositivo. Ctrl-C lo para</td></tr><tr><td><code>stray start --paths 1</code></td><td>Usa un solo camino de Tor para archivos grandes: más lento, algo más discreto</td></tr><tr><td><code>stray start --direct NAMES</code></td><td>Permite la conexión directa con estos dispositivos</td></tr><tr><td><code>stray autostart</code></td><td>Se inicia con el ordenador. <code>--off</code> para dejarlo</td></tr><tr><td><code>stray invite</code></td><td>Crea un código de invitación</td></tr><tr><td><code>stray join --name DEVICE</code></td><td>Entra en una red con un código</td></tr><tr><td><code>stray list</code></td><td>Muestra dispositivos y servicios. <code>--json</code> para otros programas</td></tr><tr><td><code>stray remove DEVICE</code></td><td>Quita un dispositivo</td></tr><tr><td><code>stray expose PORT</code></td><td>Abre un servicio a tus dispositivos. <code>--to NAMES</code> solo para algunos, <code>--close</code> para dejarlo</td></tr><tr><td><code>stray connect DEVICE:PORT</code></td><td>Llega a un servicio. <code>--as NAME</code>, <code>--port PORT</code>, <code>--close</code></td></tr><tr><td><code>stray domain</code></td><td>Nombres con https. <code>--remove</code> para volver atrás</td></tr><tr><td><code>stray networks</code></td><td>Muestra las redes de este ordenador. <code>--json</code> para otros programas</td></tr><tr><td><code>stray delete NETWORK</code></td><td>Borra una red de este ordenador</td></tr><tr><td><code>stray password</code></td><td>Pone, cambia o quita la contraseña</td></tr><tr><td><code>stray recover</code></td><td>Convierte este dispositivo en el propietario, con la clave de recuperación</td></tr></tbody></table>
+<p><code>NETWORK</code> es la red, <code>DEVICE</code> el dispositivo, <code>NAMES</code> uno o más nombres separados por comas. <code>-n NAME</code> elige la red, en todos los comandos menos <code>create</code> y <code>join</code>. <code>--folder FOLDER</code> usa una red guardada en otro sitio. <code>stray COMMAND --help</code> cuenta más, en inglés.</p>
+<p><strong>¿Estás creando una aplicación?</strong> La biblioteca, el diseño y las mediciones están en <a href="https://github.com/ghost0r10n/straylight#for-developers">GitHub</a>, en inglés.</p></section>
+</main>
+</div>
+<footer class="w"><p>Software libre, con licencia MIT o Apache-2.0. <a href="https://github.com/ghost0r10n/straylight">Código fuente</a></p><p>Tor™ es una marca de <a href="https://www.torproject.org/">The Tor Project</a>; todos los derechos reservados. Straylight es un proyecto independiente: no está avalado ni patrocinado por The Tor Project, ni afiliado a él.</p></footer>
+</body>
+</html>

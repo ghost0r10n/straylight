@@ -16,7 +16,9 @@ No ports open to the Internet. No company in the middle. No account, nothing to 
 
 [![Two computers sharing a notes app through Straylight](docs/film.jpg)](https://ghost0r10n.github.io/straylight/#film)
 
-**[Watch it work, one minute](https://ghost0r10n.github.io/straylight/#film)** · [See the site](https://ghost0r10n.github.io/straylight/)
+**[Watch it work, one minute](https://ghost0r10n.github.io/straylight/#film)** · [The site](https://ghost0r10n.github.io/straylight/) · [The guide](https://ghost0r10n.github.io/straylight/docs/)
+
+The site and the guide are also [in italiano](https://ghost0r10n.github.io/straylight/it/) and [en español](https://ghost0r10n.github.io/straylight/es/).
 
 > **Test version.** No outside expert has reviewed its security yet. Do not rely on it for anything sensitive. Found a flaw? Read [SECURITY.md](SECURITY.md).
 
@@ -49,7 +51,7 @@ tar -xf stray-*-linux-*.tar.gz
 sudo install stray-*-linux-*/stray /usr/local/bin/stray
 stray --version
 ```
-Do this on both devices. It needs nothing else, on any common Linux since about 2018. Without administrator rights, skip the second line and write `./stray` from the unpacked folder wherever you read `stray`. GitHub builds these files from this source; `SHA256SUMS` lets you check the download. The ARM version is built the same way but has not been tried yet.
+Do this on both devices. It needs nothing else, on any common Linux since about 2018. GitHub builds these files from this source; `SHA256SUMS` lets you check the download. The ARM version is built the same way but has not been tried yet.
 
 **From source,** with Rust 1.92 or newer:
 ```
@@ -64,7 +66,7 @@ cargo build --release        # the command ends up in target/release/stray
 stray create home --name home-pc
 stray start
 ```
-You can choose a **password**: it will be needed to invite and remove devices. Then you are shown a **recovery key**: write it on paper. You need it if that computer breaks or you forget the password.
+You are shown a **recovery key**: write it on paper. You need it if that computer breaks or you forget the password.
 
 **2. Invite the laptop**, from another terminal on the home computer:
 ```
@@ -78,48 +80,21 @@ stray start
 ```
 The same number appears on both screens. Compare them, then answer `y` on both. If they differ, answer `n`: somebody else has the code.
 
-**4. Use a service.** If you have nothing to share yet, open another terminal on the home computer, go into a folder you want to see from the laptop, and leave this running:
+**4. Use a service.** Any site or program on a port will do. Here it is 8080:
 ```
-python3 -m http.server 8080 --bind 127.0.0.1
-```
-Any site or program on a port works the same way. Here it is 8080:
-```
-stray expose 8080              # on the home computer
+stray expose 8080 --to laptop              # on the home computer
 stray connect home-pc:8080 --as photos     # on the laptop
 ```
-Now the laptop finds it at `http://photos.home.localhost:7777`, or at `127.0.0.1:8080` for programs that are not browsers. The name is yours: only this computer knows it. `stray list` shows the exact addresses. Right after an invite this can take a minute.
+Now the laptop finds it at `http://photos.home.localhost:7777`. Right after an invite this can take a minute.
 
-To open it to some devices only: `stray expose 8080 --to laptop`.
-
-See who is there with `stray list`; other programs can read `stray list --json`. Remove a device with `stray remove laptop`. Change the password, with the program stopped, with `stray password`.
-
-## More than one network
-Each network lives on its own: other keys, other addresses, other devices. Create or join another one in the same way, and see them all with:
-```
-stray networks
-```
-With more than one, say which you mean by adding `-n` and its name: `stray start -n office`, `stray invite -n office`. Straylight never guesses. If two have the same name, the second one becomes `home-2`, on this computer only.
-
-`stray delete office` takes a network off this computer, with its keys, after asking you to write its name. It cannot be undone. To leave a network that somebody else owns, ask the owner to remove your device too.
-
-## Leave it running
-`stray start` lasts as long as its terminal. To have the network come back by itself every time the computer turns on, stop it with Ctrl-C and run this, on Linux with systemd:
-```
-stray autostart                # to go back: stray autostart --off
-```
-No administrator needed on most systems; if yours wants one, the command tells you what to run. Run it again after updating or moving the program. It always starts over Tor only: a [direct connection](#faster-without-tor-only-if-you-ask) must be asked for each time.
-
-## Your own names, with https
-On Linux with systemd-resolved, addresses can lose the port number and gain the padlock:
-```
-stray domain                   # or: stray domain home.internal
-```
-Now the page is at `https://photos.home.internal`. The command makes a certificate, adds it to Chromium and Firefox (it needs `certutil`), and prints one line to run once as administrator. No domain to buy, no company that issues certificates, no list of your names published anywhere.
-
-- The certificate is made on this computer and its key never leaves it. It is only good for names under your domain: with the key, nobody could pretend to be your bank.
-- Questions about your names stay on this computer, even when Straylight is off. The exception is a browser with its own “secure DNS”: turn that off, or exclude your domain.
-- One network for each computer. On NixOS the administrator's part lasts until the next restart.
-- `stray domain --remove` goes back.
+## The rest is in the guide
+- [See and remove devices](https://ghost0r10n.github.io/straylight/docs/#devices)
+- [More than one network](https://ghost0r10n.github.io/straylight/docs/#networks) on the same computer
+- [Start with the computer](https://ghost0r10n.github.io/straylight/docs/#autostart)
+- [Your own names, with https](https://ghost0r10n.github.io/straylight/docs/#names)
+- [Password and recovery key](https://ghost0r10n.github.io/straylight/docs/#recovery)
+- [When something does not work](https://ghost0r10n.github.io/straylight/docs/#trouble)
+- [All the commands](https://ghost0r10n.github.io/straylight/docs/#commands)
 
 ## What it protects
 - What your devices say to each other: nobody in between can read it.
@@ -180,6 +155,8 @@ bash check.sh && python3 link.py
 What it needs and what it proves is in [docker/README.md](docker/README.md).
 
 ## For developers
+The pages in `docs` are written by `python3 site/build.py`, from the texts in `site`. Found a clumsy sentence in a translation? Fix it there.
+
 The library is in `crates/straylight`, the command in `crates/stray`. Choices and limits are in [DESIGN.md](DESIGN.md). What comes next is in [ROADMAP.md](ROADMAP.md). It carries one corrected line of Arti: see [vendor](vendor/README.md).
 ```
 nix-shell                      # or Rust 1.92+, pasta, tcpdump

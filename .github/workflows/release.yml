@@ -22,6 +22,8 @@ jobs:
         run: test "v$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name=="stray").version')" = "$GITHUB_REF_NAME"
       - name: No source file over 700 lines
         run: "! git ls-files crates e2e | xargs wc -l | awk '$2 != \"total\" && $1 > 700' | grep ."
+      - name: The site is up to date, with the same commands in every language
+        run: python3 site/build.py --check
       - name: Tests
         run: cargo clippy --locked --all-targets && cargo test --locked
       - name: Build

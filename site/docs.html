@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{docs_title}}</title>
+<meta name="description" content="{{@docs_description}}">
+<link rel="canonical" href="{{address}}">
+{{alternates}}
+<link rel="icon" href="{{root}}favicon.svg" type="image/svg+xml">
+<link rel="icon" href="{{root}}favicon-32.png" sizes="32x32" type="image/png">
+<style>
+{{base}}
+body{font:400 1.08rem/1.6 system-ui,"Segoe UI",Roboto,"Noto Sans",sans-serif;overflow-x:clip}
+nav,.langs,h1,h2,h3,aside,footer{font-family:Shantell,"Comic Neue","Segoe Print",system-ui,sans-serif}
+.page{display:grid;grid-template-columns:230px minmax(0,1fr);gap:70px;padding-top:36px}
+aside>div{position:sticky;top:24px;max-height:calc(100vh - 48px);overflow-y:auto}
+aside h2{font-size:1.1rem;margin-bottom:10px;letter-spacing:0}
+aside ul{list-style:none;font-weight:600;line-height:1.35}aside a{display:block;padding:7px 0;color:var(--ink);text-decoration:none}aside a:hover{text-decoration:underline}
+main{max-width:760px}
+h1{font-size:clamp(2.6rem,5.3vw,4rem);line-height:1.05}h1+p{font-size:1.25rem;line-height:1.5}
+h2{font-size:clamp(1.8rem,3.4vw,2.4rem);line-height:1.15}h3{font-size:1.25rem;line-height:1.3;margin-top:30px}
+section{padding-top:64px;scroll-margin-top:-30px}
+main p,main ul,main ol,main .box,main table{margin-top:18px}h3+p{margin-top:6px}
+main ul,main ol{padding-left:1.3em}li+li{margin-top:8px}main li::marker{font-weight:700}
+main .box{padding:16px 22px}
+.note{border-left:7px solid var(--light);padding:2px 0 2px 18px}
+p code,li code,td code{background:#f1f0ec;padding:.1em .35em;border-radius:5px}
+table{width:100%;border-collapse:collapse;text-align:left}th,td{padding:12px 20px 12px 0;vertical-align:top;border-bottom:2px solid var(--ink)}td:first-child{width:44%}td+td code{white-space:nowrap}tr:last-child td{border:0}
+footer{margin-top:90px}
+@media(max-width:860px){.page{grid-template-columns:minmax(0,1fr);gap:0}aside>div{position:static;max-height:none}aside{border-bottom:3px solid var(--ink);padding-bottom:16px}aside ul{columns:2;column-gap:24px}aside li{break-inside:avoid}main{padding-top:36px}}
+@media(max-width:760px){nav svg{height:38px}nav div{gap:18px;font-size:1.05rem}main .box{padding:14px 15px}pre{font-size:.86rem}thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}table,tbody,tr,td{display:block}td,td:first-child{width:auto;border:0;padding:0}td+td{padding-top:5px}tr{border-bottom:2px solid var(--ink);padding:14px 0}tr:last-child{border:0}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+@media print{.langs,aside,nav div{display:none}.page{display:block}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="hand" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".022" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="6" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
+<header class="w">
+  <div class="langs" role="navigation" aria-label="{{@nav_languages}}">{{languages}}</div>
+  <nav aria-label="{{@nav_label}}"><a href="{{home}}" aria-label="Straylight"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 343 96" aria-hidden="true"><path fill="#14171c" d="M9 9h24v24h-24zM36 9h24v24h-24zM63 9h24v24h-24zM9 36h24v24h-24zM36 36h24v24h-24zM9 63h24v24h-24zM36 63h24v24h-24zM63 63h24v24h-24z"/><path fill="#f0b400" d="M63 36h24v24h-24z"/><path fill="#14171c" d="M126.39 65.69Q122.87 65.69 120.08 64.58Q117.3 63.48 115.61 61.33Q113.92 59.18 113.68 56.07H120.5Q120.73 58.18 122.21 59.35Q123.69 60.51 126.26 60.51Q128.77 60.51 130.2 59.53Q131.63 58.54 131.63 57.01Q131.63 55.7 130.58 54.9Q129.52 54.11 127.69 53.73L122.76 52.71Q118.63 51.85 116.48 49.75Q114.34 47.65 114.34 44.37Q114.34 41.72 115.78 39.73Q117.21 37.73 119.83 36.61Q122.45 35.5 125.98 35.5Q129.48 35.5 132.14 36.67Q134.8 37.85 136.32 39.99Q137.84 42.14 137.93 45.11H131.44Q131.41 43.19 129.95 41.92Q128.5 40.65 126.14 40.65Q123.87 40.65 122.55 41.67Q121.23 42.68 121.23 44.16Q121.23 45.45 122.25 46.26Q123.28 47.07 125.07 47.47L130.27 48.54Q134.57 49.45 136.6 51.38Q138.62 53.32 138.62 56.49Q138.62 59.3 137.05 61.37Q135.49 63.44 132.72 64.56Q129.96 65.69 126.39 65.69ZM156.9 36.12V41.67H139.05V36.12ZM144.1 28.25H151.01V56.72Q151.01 58.25 151.64 58.85Q152.26 59.45 153.94 59.45Q154.61 59.45 155.48 59.45Q156.36 59.45 156.9 59.45V65Q156.18 65 155.02 65Q153.86 65 152.74 65Q148.31 65 146.2 63.22Q144.1 61.43 144.1 57.72ZM159.54 65V36.12H166.2V40.92H166.29Q167.08 38.43 168.78 37.14Q170.49 35.84 173.29 35.84Q173.98 35.84 174.55 35.88Q175.12 35.91 175.54 35.95V42.07Q175.15 42.02 174.23 41.94Q173.3 41.86 172.28 41.86Q170.65 41.86 169.33 42.61Q168 43.36 167.23 44.87Q166.46 46.37 166.46 48.64V65ZM186.62 65.47Q183.74 65.47 181.49 64.5Q179.24 63.54 177.94 61.61Q176.64 59.68 176.64 56.81Q176.64 54.34 177.56 52.73Q178.49 51.13 180.08 50.17Q181.67 49.22 183.72 48.72Q185.76 48.22 187.98 47.98Q190.67 47.68 192.24 47.45Q193.81 47.23 194.48 46.77Q195.16 46.31 195.16 45.33V45.11Q195.16 43.87 194.53 42.93Q193.9 41.98 192.72 41.44Q191.54 40.9 189.88 40.9Q188.22 40.9 186.95 41.44Q185.68 41.97 184.94 42.92Q184.2 43.87 184.09 45.1H177.46Q177.63 42.22 179.18 40.08Q180.74 37.94 183.5 36.74Q186.26 35.54 190.04 35.54Q192.85 35.54 195.08 36.22Q197.3 36.9 198.84 38.17Q200.39 39.45 201.19 41.26Q202 43.06 202 45.31V65H195.22V60.92H195.11Q194.43 62.2 193.34 63.24Q192.25 64.27 190.61 64.87Q188.97 65.47 186.62 65.47ZM188.32 60.36Q190.56 60.36 192.1 59.54Q193.64 58.72 194.42 57.35Q195.2 55.99 195.2 54.32V51.18Q194.88 51.39 194.25 51.58Q193.62 51.77 192.76 51.94Q191.9 52.12 190.9 52.28Q189.89 52.45 188.83 52.61Q187.36 52.81 186.11 53.29Q184.87 53.77 184.12 54.6Q183.36 55.43 183.36 56.74Q183.36 57.87 183.98 58.68Q184.59 59.49 185.7 59.93Q186.81 60.36 188.32 60.36ZM206.96 76.43V70.81H210.35Q211.29 70.81 211.93 70.49Q212.57 70.16 213.05 69.46Q213.52 68.76 213.93 67.63L214.99 64.84L203.85 36.12H211.16L216.46 51.18Q217.28 53.56 218.04 55.96Q218.79 58.35 219.5 60.75H217.58Q218.28 58.35 219.03 55.95Q219.79 53.55 220.61 51.18L225.88 36.12H233.11L220.19 69.75Q219.33 72.01 218.1 73.49Q216.86 74.97 215.21 75.7Q213.56 76.43 211.45 76.43Q210.35 76.43 209.21 76.43Q208.06 76.43 206.96 76.43ZM241.89 24.26V65H234.98V24.26ZM246.31 65V36.12H253.22V65ZM249.76 31.83Q247.99 31.83 246.81 30.7Q245.63 29.57 245.63 27.9Q245.63 26.23 246.81 25.11Q247.99 23.99 249.75 23.99Q251.52 23.99 252.7 25.11Q253.88 26.23 253.88 27.92Q253.88 29.58 252.7 30.7Q251.52 31.83 249.76 31.83ZM270.76 76.81Q266.94 76.81 264.17 75.7Q261.39 74.59 259.76 72.54Q258.13 70.48 257.73 67.67H264.5Q264.83 68.91 265.69 69.76Q266.56 70.61 267.85 71.05Q269.14 71.49 270.76 71.49Q273.99 71.49 275.77 69.74Q277.56 67.99 277.56 64.69V60.28H277.53Q276.61 61.96 275.3 63.05Q273.98 64.15 272.35 64.67Q270.72 65.19 268.81 65.19Q265.06 65.19 262.24 63.31Q259.42 61.42 257.86 58.09Q256.31 54.76 256.31 50.42Q256.31 46.04 257.88 42.68Q259.45 39.32 262.26 37.43Q265.08 35.54 268.77 35.54Q270.66 35.54 272.29 36.06Q273.93 36.59 275.28 37.67Q276.62 38.75 277.56 40.41H277.59V36.12H284.41V64.25Q284.41 68.72 282.63 71.49Q280.85 74.25 277.76 75.53Q274.67 76.81 270.76 76.81ZM270.44 59.5Q272.69 59.5 274.37 58.37Q276.04 57.24 276.96 55.17Q277.88 53.11 277.88 50.35Q277.88 47.57 276.96 45.51Q276.04 43.45 274.37 42.32Q272.69 41.19 270.44 41.19Q268.31 41.19 266.7 42.25Q265.09 43.31 264.19 45.35Q263.3 47.39 263.3 50.35Q263.3 53.28 264.19 55.33Q265.09 57.38 266.7 58.44Q268.31 59.5 270.44 59.5ZM295.75 48.67V65H288.83V24.26H295.75V43.47H294.28Q295.67 39.61 298.2 37.57Q300.74 35.54 304.5 35.54Q307.53 35.54 309.85 36.85Q312.17 38.16 313.48 40.7Q314.79 43.25 314.79 46.96V65H307.88V48.06Q307.88 44.87 306.36 43.24Q304.84 41.6 302.06 41.6Q300.25 41.6 298.82 42.34Q297.39 43.07 296.57 44.64Q295.75 46.2 295.75 48.67ZM334.48 36.12V41.67H316.64V36.12ZM321.68 28.25H328.59V56.72Q328.59 58.25 329.22 58.85Q329.85 59.45 331.53 59.45Q332.19 59.45 333.07 59.45Q333.94 59.45 334.48 59.45V65Q333.76 65 332.6 65Q331.45 65 330.32 65Q325.89 65 323.79 63.22Q321.68 61.43 321.68 57.72Z"/></svg></a>
+  <div><a href="{{home}}#start">{{nav_try}}</a><a href="https://github.com/ghost0r10n/straylight">GitHub</a></div></nav>
+</header>
+<div class="w page">
+<aside><div role="navigation" aria-labelledby="index"><h2 id="index">{{docs_index}}</h2><ul>{{index}}</ul></div></aside>
+<main>
+{{guide}}
+</main>
+</div>
+<footer class="w"><p>{{foot_licence}}</p><p>{{foot_tor}}</p></footer>
+</body>
+</html>
