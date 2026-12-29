@@ -21,7 +21,7 @@ fn is_direct(p: &Pc, other: &str) -> bool {
     s.devices.iter().any(|d| d.name == other && d.direct)
 }
 /// Sends this much through the echo service and checks that it comes back the same.
-async fn echoes(s: Stream, size: usize) -> bool {
+async fn echoes(s: &mut Stream, size: usize) -> bool {
     let data: Vec<u8> = (0..size).map(|i| (i / 7 % 251) as u8).collect();
     let (mut r, mut w) = tokio::io::split(s);
     let (sent, mut got) = (data.clone(), vec![0; size]);
@@ -47,16 +47,17 @@ async fn direct_when_both_allow_it() {
     // a long transfer starts over a slow Tor, and moves without losing a byte
     a.net.pace.store(2000, Relaxed);
     b.net.pace.store(2000, Relaxed);
-    let s = b.node.open("pc", port).await.unwrap();
-    let big = tokio::spawn(echoes(s, 10_000_000));
-    eventually("direct on both sides", || {
-        is_direct(&b, "pc") && is_direct(&a, "laptop")
-    })
-    .await;
-    assert!(big.await.unwrap(), "bytes lost while moving");
+    let mut s = b.node.open("pc", port).await.unwrap();
+    // how long the agreement waits behind the file varies: go on until it is there
+    let moving = async {
+        while !(is_direct(&b, "pc") && is_direct(&a, "laptop")) {
+            assert!(echoes(&mut s, 2_000_000).await, "bytes lost while moving");
+        }
+    };
+    timeout(Duration::from_secs(60), moving).await.unwrap();
+    assert!(echoes(&mut s, 4_000_000).await, "bytes lost after moving");
     let id = a.node.0.me;
     let d = b.node.direct(&id).unwrap();
-    // how much depends on how long the agreement waits behind the file, over Tor
     assert!(d.carried() > 1_000_000, "the transfer did not move");
     assert_eq!(b.node.status().path, "Tor and direct");
     // both asking at the same moment is fine too
@@ -73,8 +74,8 @@ async fn direct_when_both_allow_it() {
 async fn never_direct_if_only_one_allows_it() {
     for (pc, laptop) in [(true, false), (false, true), (false, false)] {
         let (a, b, port) = two(pc, laptop).await;
-        let s = b.node.open("pc", port).await.unwrap();
-        assert!(echoes(s, 300_000).await);
+        let mut s = b.node.open("pc", port).await.unwrap();
+        assert!(echoes(&mut s, 300_000).await);
         sleep(Duration::from_millis(1500)).await;
         assert!(!is_direct(&a, "laptop") && !is_direct(&b, "pc"));
         // not even an address, whatever the other one asks

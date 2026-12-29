@@ -5,9 +5,9 @@ The aim: private networks anyone can use, and a bigger Tor to carry them.
 What comes next, in order. There are no dates: a step is finished when its check passes.
 
 ## 0.5: a stranger connects two devices without help
-Invites that survive a dropped line, start with the computer, names instead of port numbers, https, a direct connection for those who ask for it. All of this is in the `0.5.0` branch.
+Invites that survive a dropped line, start with the computer, names instead of port numbers, https, a direct connection for those who ask for it. All of this is in 0.5.0.
 
-Still to do: what the week-long runs show, the processor on a phone, ready-made files.
+Still to do: the processor on a phone.
 **Done when** somebody who has never seen it connects two devices with only the instructions.
 
 ## 0.6: Windows, then Android

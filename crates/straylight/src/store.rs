@@ -11,7 +11,10 @@ use std::path::{Path, PathBuf};
 
 pub(crate) struct Store {
     dir: PathBuf,
-    _lock: File,
+    _lock: Option<File>,
+    /// extra milliseconds for each file
+    #[cfg(test)]
+    pub slow: std::sync::atomic::AtomicU64,
 }
 fn private(p: &Path) -> Result<()> {
     if fs::metadata(p)?.mode() & 0o077 != 0 {
@@ -35,9 +38,23 @@ impl Store {
             .open(dir.join("in-use"))?;
         // not File::try_lock: unsupported on Android
         match flock(&lock, FlockOperation::NonBlockingLockExclusive) {
-            Ok(()) => Ok(Self { dir, _lock: lock }),
+            Ok(()) => Ok(Self {
+                dir,
+                _lock: Some(lock),
+                #[cfg(test)]
+                slow: Default::default(),
+            }),
             Err(Errno::WOULDBLOCK) => Err(Error::AlreadyRunning),
             Err(e) => Err(std::io::Error::from(e).into()),
+        }
+    }
+    /// To read only, even while a program holds the folder. Creates nothing.
+    pub fn look(dir: &Path) -> Self {
+        Self {
+            dir: dir.into(),
+            _lock: None,
+            #[cfg(test)]
+            slow: Default::default(),
         }
     }
     pub fn dir(&self) -> &Path {
@@ -62,6 +79,10 @@ impl Store {
     }
     /// Writes and swaps: an interruption never leaves half a file.
     pub fn save<T: Serialize>(&self, name: &str, value: &T) -> Result<()> {
+        #[cfg(test)]
+        std::thread::sleep(std::time::Duration::from_millis(
+            self.slow.load(std::sync::atomic::Ordering::Relaxed),
+        ));
         let tmp = self
             .dir
             .join(format!(".{name}.{:x}", u64::from_le_bytes(*random::<8>())));

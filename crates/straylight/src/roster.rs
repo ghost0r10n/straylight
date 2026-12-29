@@ -127,10 +127,13 @@ impl SignedRoster {
         if b.network != id || b.epoch != epoch {
             return Err(Error::Security("inconsistent list"));
         }
-        let (mut names, mut ids, mut signs) = (HashSet::new(), HashSet::new(), HashSet::new());
+        let (mut names, mut ids) = (HashSet::new(), HashSet::new());
+        let (mut signs, mut discoveries) = (HashSet::new(), HashSet::new());
         for d in &b.devices {
             check_name(&d.name)?;
-            if !names.insert(&d.name) || !ids.insert(d.id) || !signs.insert(d.sign) {
+            let new = names.insert(&d.name) && ids.insert(d.id) && signs.insert(d.sign);
+            // Tor refuses the same one twice: nobody could start any more
+            if !new || !discoveries.insert(d.discovery) {
                 return Err(Error::Security("invalid devices in the list"));
             }
         }
@@ -287,6 +290,24 @@ pub(crate) mod tests {
             .unwrap();
         assert_eq!(two.stamp(), (0, 2));
         assert!(r.next(vec![b], &Seed::generate()).is_err());
+    }
+    /// A device chooses its own keys: copying one of another device must not break the network.
+    #[test]
+    fn no_key_appears_twice() {
+        let (r, owner, _) = network();
+        let pc = r.devices[0].clone();
+        let with = |change: fn(&mut Device, &Device)| {
+            let mut d = device("laptop", &DeviceKeys::generate());
+            change(&mut d, &pc);
+            r.next(vec![pc.clone(), d], &owner)
+        };
+        let good = with(|_, _| {}).unwrap();
+        let keys: Vec<_> = good.devices.iter().map(|d| d.discovery).collect();
+        assert!(crate::tor::config("x", &keys).is_ok());
+        assert!(crate::tor::config("x", &[keys[0], keys[0]]).is_err());
+        assert!(with(|d, pc| d.discovery = pc.discovery).is_err());
+        assert!(with(|d, pc| d.sign = pc.sign).is_err());
+        assert!(with(|d, pc| d.id = pc.id).is_err());
     }
     #[test]
     fn only_a_removal_asks_for_new_addresses() {

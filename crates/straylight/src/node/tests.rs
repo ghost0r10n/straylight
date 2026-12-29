@@ -118,6 +118,20 @@ fn version(p: &Pc) -> (u64, usize) {
 }
 
 #[tokio::test]
+async fn a_folder_says_what_it_holds() {
+    let hub = Hub::default();
+    let (a, _) = owner(&hub).await;
+    let b = join(&hub, &a.node, "laptop").await;
+    // while they run
+    let saved = |p: &Pc| Node::saved(p.dir.path()).unwrap().unwrap();
+    let (x, y) = (saved(&a), saved(&b));
+    assert_eq!((x.network.as_str(), x.owner, x.devices), ("home", true, 2));
+    assert_eq!((y.device.as_deref(), y.owner), (Some("laptop"), false));
+    // looking leaves nothing behind
+    let none = a.dir.path().join("nothing");
+    assert!(Node::saved(&none).unwrap().is_none() && !none.exists());
+}
+#[tokio::test]
 async fn invite_expose_connect() {
     let hub = Hub::default();
     let (a, _) = owner(&hub).await;
@@ -217,15 +231,19 @@ async fn removal_cuts_open_streams_everywhere() {
     let mut from_b = b.node.open("x", port).await.unwrap();
     assert!(works(&mut from_b).await);
 
-    let t = Instant::now();
     let (id, serving) = (x.node.0.me, |p: &Pc, id| {
         lock(&p.node.0.sessions).keys().any(|(d, _)| *d == id)
     });
     assert!(serving(&a, id) && serving(&b, id));
-    a.node.remove("x", None).await.unwrap();
-    // those who stay hang up at once, x only notices when it cannot come back
+    // those who stay hang up at once, without waiting for the disk; x only notices when it
+    // cannot come back
+    a.node.0.store.slow.store(500, Relaxed);
+    let node = a.node.clone();
+    let removal = tokio::spawn(async move { node.remove("x", None).await });
     eventually("a hung up", || !serving(&a, id)).await;
-    assert!(t.elapsed() < Duration::from_secs(1));
+    assert!(!removal.is_finished());
+    removal.await.unwrap().unwrap();
+    let t = Instant::now();
     eventually("b hung up", || !serving(&b, id)).await;
     assert!(t.elapsed() < Duration::from_secs(5));
     let mut buf = [0; 1];

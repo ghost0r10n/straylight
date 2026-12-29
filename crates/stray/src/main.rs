@@ -126,6 +126,17 @@ fn folder(chosen: Option<PathBuf>) -> Result<PathBuf> {
         .context("cannot find your home folder: use --folder")?
         .join("straylight"))
 }
+/// Before any question: a password typed for nothing is annoying.
+fn must_be_free(dir: &Path, command: &str) -> Result<()> {
+    let Some(s) = Node::saved(dir)? else {
+        return Ok(());
+    };
+    let other = format!("{}-2", dir.display());
+    bail!(
+        "there is already a network here: “{}”.\nTo have another one next to it, give it a folder of its own, in every command:\n\n  stray --folder '{other}' {command}",
+        s.network
+    )
+}
 fn user_folder(chosen: &str, usual: &str) -> Option<PathBuf> {
     let chosen = std::env::var_os(chosen).map(PathBuf::from);
     let home = || std::env::var_os("HOME").map(PathBuf::from);
@@ -270,6 +281,7 @@ async fn run(cli: Cli) -> Result<()> {
 async fn act(action: Action, dir: &Path) -> Result<()> {
     match action {
         Action::Create { network, name } => {
+            must_be_free(dir, "create NAME --name DEVICE")?;
             let password = if std::io::stdin().is_terminal() {
                 println!("{PASSWORD_NOTE}");
                 new_password()?
@@ -286,6 +298,7 @@ async fn act(action: Action, dir: &Path) -> Result<()> {
         }
         Action::Start { paths, direct } => start(dir, paths, &direct).await?,
         Action::Join { code, name } => {
+            must_be_free(dir, "join --name DEVICE")?;
             let code = match code {
                 Some(c) => c,
                 None => ask("Invite code: ")?,

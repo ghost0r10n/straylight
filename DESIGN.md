@@ -45,6 +45,8 @@ If nobody can find the invite, the temporary address restarts after 1 or 2 minut
 ## Permissions
 A service is open to every device in the network, or only to the ones named (`expose 8080 --to laptop`). The permission follows the device's key, not its name. Changing it closes at once the links of whoever loses it; when the last allowed device is removed, the service closes.
 
+Each device can keep at most 16 links and 256 streams towards us: past that the most silent link closes, and new streams are refused. No key may appear twice in the list, or Tor would refuse the whole configuration and nobody could start.
+
 ## Streams that outlive their path
 Tor paths die, sometimes without telling anyone. Every byte of a stream has a number: the sender keeps up to 1 MiB until the other side has used it, and after a drop both carry on from there over a new link (`resume.rs`). There is no cryptography in it: links are already encrypted and tied to a device.
 - A stream belongs to the device that opened it. Another device that knows its name cannot take it over.

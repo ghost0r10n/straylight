@@ -17,20 +17,20 @@ impl Node {
         }
     }
     pub(super) fn settings(&self, change: impl FnOnce(&mut Settings)) -> Result<()> {
-        let mut s = lock(&self.0.settings);
-        let mut new = s.clone();
+        let _one = lock(&self.0.saving);
+        let mut new = lock(&self.0.settings).clone();
         change(&mut new);
         self.0.store.save(SETTINGS, &new)?;
-        *s = new;
+        *lock(&self.0.settings) = new;
         Ok(())
     }
     pub(super) async fn add(&self, d: Device, address: Signed, owner: &Seed) -> Result<()> {
-        let _guard = self.0.updating.lock().await;
+        let turn = self.0.updating.clone().lock_owned().await;
         let r = self.roster();
         let mut all = r.devices.clone();
         let id = d.id;
         all.push(d);
-        self.install(r.next(all, owner)?)?;
+        let _turn = self.install(r.next(all, owner)?, turn).await?;
         self.learn([(id, address)].into())
     }
     /// Addresses first, then the list: nobody must get new addresses with a list that still has
@@ -47,12 +47,12 @@ impl Node {
     }
     /// Accepts news only if signed and more recent.
     pub(super) async fn offer(&self, from: &DeviceId, n: News) -> Result<()> {
-        let _guard = self.0.updating.lock().await;
+        let mut _turn = self.0.updating.clone().lock_owned().await;
         let mine = self.roster();
         if n.roster != mine.signed {
             let r = n.roster.verify(Some(&mine.network))?;
             if r.stamp() > mine.stamp() {
-                self.install(r)?;
+                _turn = self.install(r, _turn).await?;
             }
         }
         let known = lock(&self.0.book).get(&self.0.me).cloned();
@@ -141,16 +141,21 @@ impl Node {
         }
     }
     /// Puts a list into force. Removed devices lose their links at once.
-    pub(super) fn install(&self, r: Roster) -> Result<()> {
+    pub(super) async fn install(&self, r: Roster, turn: Turn) -> Result<Turn> {
         // links before disk: a full disk must not save the removed device
         let r = Arc::new(r);
         self.0.roster.send_replace(r.clone());
         self.cut_forbidden();
         lock(&self.0.book).retain(|id, _| r.device(id).is_some());
-        let result = self.after_install(&r);
-        self.changed();
-        tracing::info!("list version {}: {} devices", r.version, r.devices.len());
-        result
+        // elsewhere: a slow disk on this thread would hold back the last link to close
+        let me = self.clone();
+        let saved = tokio::task::spawn_blocking(move || {
+            let result = me.after_install(&r);
+            me.changed();
+            tracing::info!("list version {}: {} devices", r.version, r.devices.len());
+            result.map(|()| turn)
+        });
+        saved.await.map_err(|_| Error::Closed)?
     }
     fn after_install(&self, r: &Roster) -> Result<()> {
         self.refresh_listeners()?;

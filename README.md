@@ -1,7 +1,5 @@
 <h1><picture><source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg"><img src="docs/logo.svg" alt="Straylight" height="64"></picture></h1>
 
-> **This is a beta: 0.5.0-beta.1.** On top of 0.4.0 it has names instead of port numbers, https on a domain of your own, optional direct connections, a start by itself when the computer turns on, invites that survive a dropped line, and a faster return after a network cut. Details may change. If you want the version tried for longer, take 0.4.0. It carries one corrected line of Arti: see [vendor](vendor/README.md).
-
 **Your own private network. No company in the middle.**
 
 Take back the free network.
@@ -53,7 +51,7 @@ Do this on both devices. It needs nothing else, on any common Linux since about 
 
 **From source,** with Rust 1.92 or newer:
 ```
-git clone -b 0.5.0 https://github.com/ghost0r10n/straylight
+git clone https://github.com/ghost0r10n/straylight
 cd straylight
 cargo build --release        # the command ends up in target/release/stray
 ```
@@ -171,7 +169,7 @@ bash check.sh && python3 link.py
 What it needs and what it proves is in [docker/README.md](docker/README.md).
 
 ## For developers
-The library is in `crates/straylight`, the command in `crates/stray`. Choices and limits are in [DESIGN.md](DESIGN.md). What comes next is in [ROADMAP.md](ROADMAP.md).
+The library is in `crates/straylight`, the command in `crates/stray`. Choices and limits are in [DESIGN.md](DESIGN.md). What comes next is in [ROADMAP.md](ROADMAP.md). It carries one corrected line of Arti: see [vendor](vendor/README.md).
 ```
 nix-shell                      # or Rust 1.92+, pasta, tcpdump
 cargo test                     # fast, without Tor

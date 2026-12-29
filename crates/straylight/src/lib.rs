@@ -27,5 +27,6 @@ pub use keys::DeviceId;
 pub use names::Names;
 pub use node::{
     Candidate, DeviceStatus, Exposure, Forward, Invitation, Joining, NetworkStatus, Node,
+    SavedNetwork,
 };
 pub use resume::Stream;

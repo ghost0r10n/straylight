@@ -1,0 +1,5 @@
+.git
+target
+docker/data
+docker/share
+docker/received

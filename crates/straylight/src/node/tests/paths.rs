@@ -366,3 +366,24 @@ async fn a_quiet_stream_gives_its_lanes_back() {
 }
 
 // ---------- direct connections: real UDP, on 127.0.0.1 only ----------
+
+/// A registered device cannot fill our memory with links. The new one always gets in.
+#[tokio::test]
+async fn links_from_one_device_have_a_limit() {
+    let hub = Hub::default();
+    let (a, _) = owner(&hub).await;
+    let b = join(&hub, &a.node, "b").await;
+    let mut kept = vec![];
+    for _ in 0..3 * MAX_LINKS {
+        let io = b.node.call(&a.node.0.me).await.unwrap();
+        kept.push(Link::new(io, a.node.0.me, true, false, false));
+    }
+    let open = || {
+        let links = lock(&a.node.0.links);
+        links.iter().filter(|l| l.is_open()).count()
+    };
+    eventually("old links closed", || open() <= MAX_LINKS).await;
+    let (last, _) = kept.last().unwrap();
+    let (_, r) = b.node.ask_on(last, &Request::Ping).await.unwrap();
+    assert!(matches!(r, Reply::Ok));
+}

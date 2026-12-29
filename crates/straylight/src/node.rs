@@ -69,6 +69,8 @@ const DEAD_AFTER: Duration = Duration::from_millis(if cfg!(test) { 1000 } else {
 const ABANDONED: Duration = Duration::from_secs(180);
 /// Per device, towards us.
 const MAX_STREAMS: usize = 256;
+/// Per device, towards us. It normally has a few, plus some dead ones after network trouble.
+const MAX_LINKS: usize = 16;
 const IDLE: Duration = Duration::from_secs(180);
 /// A transfer is big after this much without a pause...
 const BIG: u64 = 512 * 1024;
@@ -157,6 +159,8 @@ enum Kind {
     Direct,
 }
 
+/// held while the list or the addresses change
+type Turn = tokio::sync::OwnedMutexGuard<()>;
 /// who can discover the address, and its off switch
 type Listening = (watch::Sender<Vec<crate::keys::Key>>, DropGuard);
 
@@ -167,6 +171,8 @@ struct Inner {
     transport: Arc<dyn Transport>,
     roster: watch::Sender<Arc<Roster>>,
     settings: Mutex<Settings>,
+    /// one writer at a time, while the others go on reading
+    saving: Mutex<()>,
     links: Mutex<Vec<Arc<Link>>>,
     sessions: Mutex<HashMap<(DeviceId, StreamId), Session>>,
     /// fires when a link comes up, whoever started it
@@ -198,10 +204,22 @@ struct Inner {
     listeners: Mutex<HashMap<String, Listening>>,
     forwards: Mutex<HashMap<u16, DropGuard>>,
     names: Mutex<Option<Doors>>,
-    updating: AsyncMutex<()>,
+    updating: Arc<AsyncMutex<()>>,
     stop: CancellationToken,
 }
 
+/// What a folder holds, running or not. See [`Node::saved`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct SavedNetwork {
+    pub network: String,
+    /// The name of this device; `None` if it has been removed.
+    pub device: Option<String>,
+    /// Is this device the owner?
+    pub owner: bool,
+    /// How many devices there are, this one included.
+    pub devices: usize,
+}
 /// A running device of the private network.
 #[derive(Clone)]
 pub struct Node(Arc<Inner>);
@@ -279,6 +297,21 @@ fn must_be_empty(store: &Store) -> Result<()> {
 }
 
 impl Node {
+    /// The network in this folder, if there is one. Starts nothing and writes nothing.
+    pub fn saved(dir: &Path) -> Result<Option<SavedNetwork>> {
+        let store = Store::look(dir);
+        if store.load::<Settings>(SETTINGS)?.is_none() {
+            return Ok(None);
+        }
+        let Saved { keys, roster, .. } = load_network(&store)?;
+        let me = keys.device.x25519_public();
+        Ok(Some(SavedNetwork {
+            device: roster.device(&me).map(|d| d.name.clone()),
+            owner: roster.owner_device == me && keys.owner.is_some(),
+            devices: roster.devices.len(),
+            network: roster.network_name,
+        }))
+    }
     /// Creates a network. Returns the recovery key, shown only once. With a `password`, every
     /// invite and removal asks for it.
     pub fn create(
@@ -366,6 +399,7 @@ impl Node {
             knows_me: Mutex::default(),
             roster: watch::Sender::new(Arc::new(roster)),
             settings: Mutex::new(settings),
+            saving: Mutex::default(),
             links: Mutex::default(),
             sessions: Mutex::default(),
             arrived: watch::Sender::new(()),
@@ -383,7 +417,7 @@ impl Node {
             listeners: Mutex::default(),
             forwards: Mutex::default(),
             names: Mutex::default(),
-            updating: AsyncMutex::default(),
+            updating: Arc::default(),
             stop: CancellationToken::new(),
         }));
         // we may have stopped halfway through a removal
@@ -430,14 +464,14 @@ impl Node {
     /// knew become useless.
     pub async fn remove(&self, name: &str, password: Option<&str>) -> Result<()> {
         let owner = self.owner_key(password).await?;
-        let _guard = self.0.updating.lock().await;
+        let turn = self.0.updating.clone().lock_owned().await;
         let r = self.roster();
         let d = r.named(name)?;
         if d.id == r.owner_device {
             return user("the owner's device cannot be removed");
         }
         let rest = r.devices.iter().filter(|x| x.id != d.id).cloned().collect();
-        self.install(r.next(rest, &owner)?)
+        self.install(r.next(rest, &owner)?, turn).await.map(drop)
     }
     /// Makes a local service reachable from every other device.
     pub fn expose(&self, port: u16) -> Result<()> {

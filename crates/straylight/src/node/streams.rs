@@ -262,6 +262,10 @@ impl Node {
                     let why = format!("the service on port {port} is off");
                     return channel::send(&mut s, &Reply::Denied(why)).await;
                 };
+                // many may have been waiting for the service together
+                if open(self) >= MAX_STREAMS {
+                    return Err(Error::Security("too many streams"));
+                }
                 let (mut stream, handle, work) = resume::stream();
                 self.keep_stream(peer, id, Some(port), handle.clone(), work);
                 channel::send(&mut s, &Reply::Open(0)).await?;

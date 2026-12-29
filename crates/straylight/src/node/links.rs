@@ -113,7 +113,17 @@ impl Node {
     ) -> Result<Arc<Link>> {
         let (extra, direct) = (kind == Kind::Extra, kind == Kind::Direct);
         let (link, inbound) = Link::new(io, id, dialed, extra, direct);
-        lock(&self.0.links).push(link.clone());
+        {
+            let mut links = lock(&self.0.links);
+            links.retain(|l| l.is_open());
+            let theirs = |l: &&Arc<Link>| l.peer == id && !l.dialed;
+            if !dialed && links.iter().filter(theirs).count() >= MAX_LINKS {
+                // the most silent is probably dead already
+                let old = links.iter().filter(theirs).max_by_key(|l| l.silent_for());
+                old.inspect(|l| l.close());
+            }
+            links.push(link.clone());
+        }
         // the list may have changed meanwhile
         let allowed = self.roster().device(&id).is_some() && (!direct || self.may_go_direct(&id));
         if !allowed || self.0.stop.is_cancelled() {

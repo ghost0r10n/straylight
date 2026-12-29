@@ -248,7 +248,7 @@ fn address_in(answer: &[u8]) -> Option<Ipv4Addr> {
     a.trim().parse().ok()
 }
 
-fn config(label: &str, allowed: &[Key]) -> Result<OnionServiceConfig> {
+pub(crate) fn config(label: &str, allowed: &[Key]) -> Result<OnionServiceConfig> {
     let mut b = OnionServiceConfigBuilder::default();
     b.nickname(label.parse().map_err(tor_err)?);
     b.max_concurrent_streams_per_circuit(4);

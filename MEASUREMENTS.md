@@ -1,6 +1,21 @@
 # Measurements
 Few samples, one home connection: take the values as **indicative**. Tor changes a lot from one hour to the next.
 
+## Three days without a break — 25 to 28 December 2026
+Two pairs of devices on one computer, over real Tor, for 72 hours. Each device asks the other for a small answer every minute, except for four quiet hours a night, and downloads 5 MB about once an hour, 20 MB once a day. "New" is the development version of 25 December: 0.5.0 without direct connections, names and the changes that came later.
+
+| | 0.4.0 | New |
+|---|---|---|
+| Small answers received | 7202 out of 7202 | 7200 out of 7200 |
+| Typical wait, and the longest | 0.62 s, 30 s | 0.63 s, 19 s |
+| Files intact | 126 out of 126 | 126 out of 126 |
+| Traffic of each device in a day | 350 and 361 MB | 371 and 442 MB |
+| Paths built by each device in a day | 2,606 and 3,294 | 3,855 and **21,579** |
+| Processor, share of one core | 0.15 and 0.22% | 0.15 and 0.24% |
+| Memory, typical | 141 and 132 MB | 119 and 148 MB |
+
+240 MB of each day's traffic are the files themselves, downloaded and sent. The device with 21,579 paths is why we now give Tor at least one second for a path (next section); that change came after this test, so it has never been measured over days. It was meant to last a week: after the third day the computer ran out of memory because of other tests.
+
 ## The time Tor allows for a path — 28 December 2026
 Arti learns how long a path takes to build and gives up on slower ones. It can learn a limit so short that it throws good paths away and builds them again and again (its issue 1792). We raise the minimum to one second. Six devices, in three pairs, on one computer and one connection, for an hour and a half; all started from the same badly learned limit, 0.23 s, and the same first relays.
 

@@ -18,4 +18,4 @@ Never attach keys, invite codes, recovery keys or .onion addresses.
 - Web pages by name, certificate and small DNS: `names.rs`, and `node/web.rs`
 - Direct connections, the only code that talks outside Tor: `direct.rs`; who may use it: `node/meet.rs`
 
-Choices and known limits are in [DESIGN.md](DESIGN.md).
+Who may attack and what we defend is in [THREAT-MODEL.md](THREAT-MODEL.md), choices and known limits are in [DESIGN.md](DESIGN.md).
