@@ -257,12 +257,11 @@ fn is_yes(answer: &str) -> bool {
 }
 fn qr(code: &str) {
     if let Ok(q) = qrcode::QrCode::new(code.to_uppercase()) {
-        println!(
-            "{}",
-            q.render::<qrcode::render::unicode::Dense1x2>()
-                .quiet_zone(true)
-                .build()
-        );
+        let q = q
+            .render::<qrcode::render::unicode::Dense1x2>()
+            .quiet_zone(true)
+            .build();
+        println!("{}\n", look::on_paper(&q));
     }
 }
 
@@ -556,7 +555,7 @@ async fn invite(dir: &Path) -> Result<()> {
     let Answer::Invite(code) = as_owner(&mut c, Command::Invite).await? else {
         bail!("unexpected answer")
     };
-    if std::io::stdout().is_terminal() {
+    if look::fancy() {
         qr(&code);
     }
     println!("Invite code: {}\n", key(&code));

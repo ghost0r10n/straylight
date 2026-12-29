@@ -78,6 +78,11 @@ pub fn number(n: &str) -> String {
         faint(format!("╰{line}╯"))
     )
 }
+/// Black on white, whatever the colours of the terminal: readers fail on an inverted QR code.
+pub fn on_paper(s: &str) -> String {
+    let lines = s.lines().map(|l| paint(true, "38;5;16;48;5;231", l));
+    lines.collect::<Vec<_>>().join("\n")
+}
 pub fn error(e: &str) -> String {
     let on = wanted(std::io::stderr().is_terminal());
     format!("{} {e}", paint(on, "1;31", "Error:"))
