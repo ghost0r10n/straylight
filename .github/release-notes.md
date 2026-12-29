@@ -1,11 +1,13 @@
-**Test version.** No outside expert has reviewed its security yet: do not rely on it for anything sensitive.
+**Beta.** It is here to be tried: if you want the version tried for longer, take 0.4.0. No outside expert has reviewed its security yet: do not rely on it for anything sensitive.
+
+**New in beta.3:**
+- several networks on one computer: `stray networks` shows them, `-n NAME` chooses one, `stray delete` takes one away
+- a clearer look in the terminal, and an invite QR code that can be read on dark screens too; scripts still get plain text
 
 New since 0.4.0:
 - invites that survive a dropped line, and are ready sooner
 - both sides confirm the check number, and nothing is saved before the yes. **Scripts that use `stray join` must now answer `y`**
 - `stray autostart`: the network comes back by itself when the computer turns on
-- several networks on one computer: `stray networks` shows them, `-n NAME` chooses one, `stray delete` takes one away
-- a clearer look in the terminal, and an invite QR code that can be read on dark screens too; scripts still get plain text
 - names instead of port numbers, and https on a domain of your own (`stray domain`)
 - a direct connection, without Tor, only if you ask for it on both devices: each learns the other's Internet address
 - a faster return after a network cut, and less work for the processor
