@@ -3,10 +3,12 @@ use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Duration;
 use straylight::{Error, Forward, NetworkStatus, Node};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{UnixListener, UnixStream};
+use tokio::sync::Notify;
 
 #[derive(Serialize, Deserialize)]
 pub enum Command {
@@ -23,6 +25,8 @@ pub enum Command {
     Name(String, u16, String),
     Domain(Option<String>),
     DomainWorks,
+    /// ends `stray start`
+    Stop,
 }
 #[derive(Serialize, Deserialize)]
 pub enum Answer {
@@ -41,7 +45,7 @@ pub enum Answer {
     DomainWorks(bool),
     Error(String),
 }
-fn socket(dir: &Path) -> PathBuf {
+pub fn socket(dir: &Path) -> PathBuf {
     dir.join("stray.sock")
 }
 
@@ -51,7 +55,10 @@ impl Client {
         match UnixStream::connect(socket(dir)).await {
             Ok(s) => Ok(Self(BufReader::new(s))),
             Err(_) if dir.join("settings.json").exists() => {
-                bail!("Straylight is not running: run `stray start` in another terminal")
+                bail!(
+                    "Straylight is not running: run `stray start{}` in another terminal",
+                    crate::networks::flag(dir)
+                )
             }
             Err(_) => bail!("there is no network here yet: use `stray create` or `stray join`"),
         }
@@ -95,16 +102,22 @@ pub async fn serve(dir: &Path, node: Node) -> Result<()> {
     let _ = std::fs::remove_file(&path);
     let listener = UnixListener::bind(&path).context("command channel")?;
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))?;
+    let stop = Arc::new(Notify::new());
     loop {
-        let Ok((s, _)) = listener.accept().await else {
+        let visitor = tokio::select! {
+            v = listener.accept() => v,
+            () = stop.notified() => return Ok(()),
+        };
+        let Ok((s, _)) = visitor else {
             // passing trouble, e.g. too many open files
             tokio::time::sleep(Duration::from_millis(100)).await;
             continue;
         };
-        let node = node.clone();
+        let (node, stop) = (node.clone(), stop.clone());
         tokio::spawn(async move {
             let mut s = BufReader::new(s);
             while let Ok(Some(c)) = read::<Command>(&mut s).await {
+                let last = matches!(c, Command::Stop);
                 let a = match c {
                     Command::Invite(p) => invite(&node, &mut s, p.as_deref()).await,
                     c => handle(&node, c).await,
@@ -113,7 +126,11 @@ pub async fn serve(dir: &Path, node: Node) -> Result<()> {
                     Some(Error::PasswordNeeded) => Answer::PasswordNeeded,
                     _ => Answer::Error(format!("{e:#}")),
                 });
-                if write(&mut s, &a).await.is_err() {
+                let told = write(&mut s, &a).await;
+                if last {
+                    stop.notify_one();
+                }
+                if last || told.is_err() {
                     break;
                 }
             }
@@ -132,6 +149,7 @@ async fn handle(node: &Node, c: Command) -> Result<Answer> {
         Command::Domain(d) => return Ok(Answer::Domain(node.set_domain(d.as_deref()).await?)),
         Command::DomainWorks => return Ok(Answer::DomainWorks(node.domain_works().await)),
         Command::Disconnect(d, p) => node.disconnect(&d, p)?,
+        Command::Stop => {}
         Command::Invite(_) | Command::Confirm(_) => bail!("no invite in progress"),
     }
     Ok(Answer::Done)

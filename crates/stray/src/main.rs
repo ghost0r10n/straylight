@@ -4,10 +4,14 @@ mod autostart;
 mod browsers;
 mod control;
 mod list;
+mod look;
+mod networks;
 
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
 use control::{Answer, Command};
+use look::{careful, command, done, faint, key, strong, waiting, warn};
+use networks::Place;
 use std::io::{IsTerminal, Write};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -19,10 +23,20 @@ use tokio::sync::mpsc::UnboundedReceiver;
     name = "stray",
     version,
     about = "A private network for your own devices, over Tor.",
-    disable_help_subcommand = true
+    disable_help_subcommand = true,
+    styles = look::help()
 )]
 struct Cli {
-    /// Folder with keys and settings (one for each network)
+    /// Which network, if this computer has several: `stray networks` shows their names
+    #[arg(
+        short,
+        long,
+        global = true,
+        value_name = "NAME",
+        conflicts_with = "folder"
+    )]
+    network: Option<String>,
+    /// Folder with keys and settings, for a network kept somewhere else
     #[arg(long, global = true, env = "STRAYLIGHT_FOLDER", hide_env_values = true)]
     folder: Option<PathBuf>,
     #[command(subcommand)]
@@ -33,10 +47,22 @@ enum Action {
     /// Create a new network: this device becomes its owner
     Create {
         /// Name of the network, for example "home"
+        #[arg(id = "new_network", value_name = "NETWORK")]
         network: String,
         /// Name of this device, for example "home-pc"
         #[arg(long)]
         name: String,
+    },
+    /// Show the networks on this computer
+    Networks {
+        /// For other programs: the same, as JSON
+        #[arg(long)]
+        json: bool,
+    },
+    /// Delete a network from this computer, with its keys
+    Delete {
+        /// As shown by `stray networks`
+        name: Option<String>,
     },
     /// Keep this device running (leave it open; Ctrl-C to stop)
     Start {
@@ -117,23 +143,29 @@ enum Action {
 
 const BROWSER_WARNING: &str = "Careful: a web page served by another device can reveal your Internet address to\nwhoever runs it. Open it only if you trust that device.";
 
-fn folder(chosen: Option<PathBuf>) -> Result<PathBuf> {
-    if let Some(d) = chosen {
-        return Ok(d);
+fn folder(cli: &Cli) -> Result<PathBuf> {
+    if let Some(d) = &cli.folder {
+        return Ok(d.clone());
     }
-    let base = user_folder("XDG_DATA_HOME", ".local/share");
-    Ok(base
-        .context("cannot find your home folder: use --folder")?
-        .join("straylight"))
+    let place = Place::usual()?;
+    let chosen = cli.network.as_deref();
+    match &cli.action {
+        Action::Create { .. } | Action::Join { .. } if chosen.is_some() => {
+            bail!("--network chooses among the networks you have: a new one finds its own place")
+        }
+        Action::Create { network, .. } => Ok(place.new_one(network)),
+        Action::Join { .. } => Ok(place.to_join()),
+        Action::Delete { name: Some(n) } => place.choose(Some(n)),
+        _ => place.choose(chosen),
+    }
 }
 /// Before any question: a password typed for nothing is annoying.
-fn must_be_free(dir: &Path, command: &str) -> Result<()> {
+fn must_be_free(dir: &Path) -> Result<()> {
     let Some(s) = Node::saved(dir)? else {
         return Ok(());
     };
-    let other = format!("{}-2", dir.display());
     bail!(
-        "there is already a network here: “{}”.\nTo have another one next to it, give it a folder of its own, in every command:\n\n  stray --folder '{other}' {command}",
+        "there is already a network in this folder: “{}”. Leave out --folder, and the new one finds\na place of its own",
         s.network
     )
 }
@@ -211,7 +243,7 @@ async fn compare(
         println!("\nThe number has changed: the one before no longer counts.");
         while answers.try_recv().is_ok() {}
     }
-    print!("\n  Check number: {number}\n\n{SAME}");
+    print!("\n{}\n\n{SAME}", look::number(&number));
     let _ = std::io::stdout().flush();
     let yes = answers.recv().await.is_some_and(|a| is_yes(&a));
     if yes {
@@ -248,7 +280,7 @@ async fn main() {
         usual(p)
     }));
     if let Err(e) = run(Cli::parse()).await {
-        eprintln!("Error: {e:#}");
+        eprintln!("{}", look::error(&format!("{e:#}")));
         std::process::exit(1);
     }
 }
@@ -265,8 +297,16 @@ async fn run(cli: Cli) -> Result<()> {
         .with_target(false)
         .with_writer(std::io::stderr)
         .init();
-    let dir = folder(cli.folder)?;
+    if let Action::Networks { json } = cli.action {
+        return networks::show(json);
+    }
+    let own_place = cli.folder.is_none();
+    let dir = folder(&cli)?;
+    let joining = own_place && matches!(cli.action, Action::Join { .. });
     let r = act(cli.action, &dir).await;
+    if joining && r.is_err() {
+        networks::clean_up(&dir);
+    }
     // these want the program stopped: say how, if it is ours
     if let Err(e) = &r
         && matches!(e.downcast_ref(), Some(straylight::Error::AlreadyRunning))
@@ -281,7 +321,7 @@ async fn run(cli: Cli) -> Result<()> {
 async fn act(action: Action, dir: &Path) -> Result<()> {
     match action {
         Action::Create { network, name } => {
-            must_be_free(dir, "create NAME --name DEVICE")?;
+            must_be_free(dir)?;
             let password = if std::io::stdin().is_terminal() {
                 println!("{PASSWORD_NOTE}");
                 new_password()?
@@ -289,23 +329,43 @@ async fn act(action: Action, dir: &Path) -> Result<()> {
                 None
             };
             let recovery = Node::create(dir, &network, &name, password.as_deref())?;
-            println!("Private network “{network}” created. This device is “{name}”, the owner.\n");
-            println!("RECOVERY KEY (you will only see it now):\n\n  {recovery}\n");
+            let flag = networks::flag(dir);
+            println!(
+                "{}Private network “{}” created. This device is “{name}”, the owner.",
+                done(),
+                strong(&network)
+            );
+            if !flag.is_empty() {
+                println!("In the next commands, add{flag}: this computer has more than one.");
+            }
+            println!(
+                "\n{} {}\n\n  {}\n",
+                strong("RECOVERY KEY"),
+                warn("(you will only see it now):"),
+                key(&recovery)
+            );
             println!(
                 "Write it on paper and keep it away from this computer. You need it if this device\nbreaks or gets lost. Whoever has it can take over the network: give it to nobody.\n"
             );
-            println!("Now run `stray start` and, from another terminal, `stray invite`.");
+            println!(
+                "Now run {} and, from another terminal, {}.",
+                command(format!("stray start{flag}")),
+                command(format!("stray invite{flag}"))
+            );
         }
+        Action::Networks { .. } => {}
+        Action::Delete { .. } => networks::delete(dir).await?,
         Action::Start { paths, direct } => start(dir, paths, &direct).await?,
         Action::Join { code, name } => {
-            must_be_free(dir, "join --name DEVICE")?;
+            must_be_free(dir)?;
             let code = match code {
                 Some(c) => c,
                 None => ask("Invite code: ")?,
             };
             let show = |s| match s {
                 Joining::Looking => println!(
-                    "Looking for the other device through Tor. Usually it takes seconds, sometimes a few minutes…"
+                    "{}Looking for the other device through Tor. Usually it takes seconds, sometimes a few minutes…",
+                    waiting()
                 ),
                 Joining::Interrupted => println!("The line dropped: calling again…"),
                 Joining::Back => println!("Found again: the number is still the same."),
@@ -325,8 +385,13 @@ async fn act(action: Action, dir: &Path) -> Result<()> {
                 r = joined => r?,
                 _ = tokio::signal::ctrl_c() => bail!("interrupted"),
             };
+            let place = Place::usual()?;
+            let dir = place.settle(dir.to_owned(), &network)?;
             println!(
-                "\nDone: “{name}” is in the private network “{network}”. Now run `stray start`."
+                "\n{}Done: “{name}” is in the private network “{}”. Now run {}.",
+                done(),
+                strong(&network),
+                command(format!("stray start{}", networks::flag(&dir)))
             );
         }
         Action::Recover => {
@@ -364,7 +429,8 @@ async fn act(action: Action, dir: &Path) -> Result<()> {
             let mut c = control::Client::open(dir).await?;
             as_owner(&mut c, |p| Command::Remove(name.clone(), p)).await?;
             println!(
-                "“{name}” has been removed and its connections are closed.\nThe others change address on their own: the ones “{name}” knew are now useless.\nDevices that are off will learn this when they come back. What “{name}” already copied stays with it."
+                "{}“{name}” has been removed and its connections are closed.\nThe others change address on their own: the ones “{name}” knew are now useless.\nDevices that are off will learn this when they come back. What “{name}” already copied stays with it.",
+                done()
             );
         }
         Action::Expose {
@@ -379,7 +445,12 @@ async fn act(action: Action, dir: &Path) -> Result<()> {
                 format!("only from: {}", only.join(", "))
             };
             println!(
-                "Port {port} on this computer can be reached {who}.\nTo stop: stray expose {port} --close"
+                "{}Port {port} on this computer can be reached {who}.\n{}",
+                done(),
+                faint(format!(
+                    "To stop: stray expose {port} --close{}",
+                    networks::flag(dir)
+                ))
             );
         }
         Action::Expose {
@@ -409,8 +480,11 @@ async fn act(action: Action, dir: &Path) -> Result<()> {
                 }
                 let web = list::web_address(dir, &f).await?;
                 println!(
-                    "{service} is open here: 127.0.0.1:{}\nIf it is a web page: {web}\n\n{BROWSER_WARNING}",
-                    f.local
+                    "{}{service} is open here: {}\nIf it is a web page: {}\n\n{}",
+                    done(),
+                    strong(format!("127.0.0.1:{}", f.local)),
+                    key(web),
+                    faint(BROWSER_WARNING)
                 );
             }
         }
@@ -427,10 +501,16 @@ async fn start(dir: &Path, paths: u8, direct: &[String]) -> Result<()> {
     }
     let name = node.status().network;
     if direct.is_empty() {
-        println!("Private network “{name}”, Tor only. Connecting to Tor…");
+        println!(
+            "{}Private network “{}”, Tor only. Connecting to Tor…",
+            waiting(),
+            strong(&name)
+        );
     } else {
         println!(
-            "DIRECT CONNECTION ALLOWED with: {}.\nIf they allow it too, they learn the IP address of this device, and whoever runs your\nInternet connection can see that you talk to each other. Removing them later does not\nmake them forget it. Everything else goes through Tor only.\nTo go back: stop, and start again without --direct.\n",
+            "{}{} with: {}.\nIf they allow it too, they learn the IP address of this device, and whoever runs your\nInternet connection can see that you talk to each other. Removing them later does not\nmake them forget it. Everything else goes through Tor only.\nTo go back: stop, and start again without --direct.\n",
+            careful(),
+            warn("DIRECT CONNECTION ALLOWED"),
             direct.join(", ")
         );
         println!("Private network “{name}”. Connecting to Tor…");
@@ -444,10 +524,12 @@ async fn start(dir: &Path, paths: u8, direct: &[String]) -> Result<()> {
                 if last != Some(s.tor_ready) {
                     match (s.tor_ready, last) {
                         (true, _) => println!(
-                            "Connected. The network is up as long as you keep this program open."
+                            "{}Connected. The network is up as long as you keep this program open.",
+                            done()
                         ),
                         (false, Some(_)) => println!(
-                            "Tor cannot be reached: connections are paused, no other path will be used."
+                            "{}Tor cannot be reached: connections are paused, no other path will be used.",
+                            careful()
                         ),
                         (false, None) => {}
                     }
@@ -477,18 +559,23 @@ async fn invite(dir: &Path) -> Result<()> {
     if std::io::stdout().is_terminal() {
         qr(&code);
     }
-    println!("Invite code: {code}\n");
+    println!("Invite code: {}\n", key(&code));
     println!(
-        "On the other device: stray join --name NAME\nIt works once, for 10 minutes. It is a secret: give it only to whoever you want in.\n(Ctrl-C to cancel)\n\nGetting the invite ready… The code can already be typed on the other device."
+        "On the other device: {}\nIt works once, for 10 minutes. It is a secret: give it only to whoever you want in.\n(Ctrl-C to cancel)\n\nGetting the invite ready… The code can already be typed on the other device.",
+        key("stray join --name NAME")
     );
     let (name, number) = loop {
         match c.next().await? {
-            Answer::InviteReady => println!("Ready: the other device can find this one."),
+            Answer::InviteReady => println!("{}Ready: the other device can find this one.", done()),
             Answer::Candidate { name, number } => break (name, number),
             _ => bail!("unexpected answer"),
         }
     };
-    println!("\n“{name}” wants to join.\n\n  Check number: {number}\n");
+    println!(
+        "\n“{}” wants to join.\n\n{}\n",
+        strong(&name),
+        look::number(&number)
+    );
     let ok = tokio::task::spawn_blocking(|| yes(SAME))
         .await?
         .unwrap_or(false);
@@ -496,7 +583,7 @@ async fn invite(dir: &Path) -> Result<()> {
     println!(
         "{}",
         if ok {
-            format!("Done: “{name}” is in the network.")
+            format!("{}Done: “{name}” is in the network.", done())
         } else {
             "Refused. Nobody got in.".into()
         }

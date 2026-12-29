@@ -4,6 +4,8 @@ New since 0.4.0:
 - invites that survive a dropped line, and are ready sooner
 - both sides confirm the check number, and nothing is saved before the yes. **Scripts that use `stray join` must now answer `y`**
 - `stray autostart`: the network comes back by itself when the computer turns on
+- several networks on one computer: `stray networks` shows them, `-n NAME` chooses one, `stray delete` takes one away
+- a clearer look in the terminal; scripts still get plain text
 - names instead of port numbers, and https on a domain of your own (`stray domain`)
 - a direct connection, without Tor, only if you ask for it on both devices: each learns the other's Internet address
 - a faster return after a network cut, and less work for the processor

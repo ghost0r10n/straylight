@@ -1,5 +1,6 @@
 //! `stray autostart`: a systemd service of the user. Nothing runs as root.
 use crate::control;
+use crate::look;
 use anyhow::{Context, Result, bail};
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::MetadataExt;
@@ -21,7 +22,7 @@ fn folder() -> Result<PathBuf> {
 }
 /// One service per network. Other folders carry their path, escaped as systemd does.
 fn unit(dir: &Path) -> String {
-    let usual = crate::folder(None).and_then(|d| Ok(d.canonicalize()?));
+    let usual = crate::networks::Place::usual().and_then(|p| Ok(p.first().canonicalize()?));
     if usual.is_ok_and(|u| u == dir) {
         return "straylight.service".into();
     }
@@ -176,7 +177,10 @@ pub async fn on(dir: &Path) -> Result<()> {
         bail!("{e:#}. Autostart is off again");
     }
 
-    println!("Done: Straylight is running, and you can close this terminal.");
+    println!(
+        "{}Done: Straylight is running, and you can close this terminal.",
+        look::done()
+    );
     if before_login() {
         println!("It starts by itself when the computer turns on, even before you log in.");
     } else {
@@ -185,26 +189,35 @@ pub async fn on(dir: &Path) -> Result<()> {
         );
     }
     println!(
-        "Always over Tor only: a direct connection must be asked for each time.\n\nThe program must stay where it is: {}\nIf you move or update it, run this command again.\n\nTo stop it for now: systemctl --user stop '{unit}'\nTo go back:         stray autostart --off",
-        program.display()
+        "Always over Tor only: a direct connection must be asked for each time.\n\nThe program must stay where it is: {}\nIf you move or update it, run this command again.\n\nTo stop it for now: systemctl --user stop '{unit}'\nTo go back:         stray autostart --off{}",
+        program.display(),
+        crate::networks::flag(dir)
     );
     Ok(())
 }
 
-pub fn off(dir: &Path) -> Result<()> {
+/// Stops the service and takes it away. `None` if there was none.
+pub fn forget(dir: &Path) -> Result<Option<String>> {
     // the network may be gone already: its service must still be removable
     let dir = std::path::absolute(dir)?;
     let dir = dir.canonicalize().unwrap_or(dir);
     let (base, unit) = (folder()?, unit(&dir));
     let path = base.join(&unit);
     let Some(text) = ours(&path)? else {
-        println!("Autostart was not on.");
-        return Ok(());
+        return Ok(None);
     };
     reach_systemd()?;
     take_away(&path, &unit)?;
+    Ok(Some(text))
+}
+pub fn off(dir: &Path) -> Result<()> {
+    let Some(text) = forget(dir)? else {
+        println!("Autostart was not on.");
+        return Ok(());
+    };
     println!(
-        "Done: the network is stopped and no longer starts by itself. Keys and settings are\nstill here: `stray start` opens it again."
+        "Done: the network is stopped and no longer starts by itself. Keys and settings are\nstill here: `stray start{}` opens it again.",
+        crate::networks::flag(dir)
     );
     if text.contains(LINGER) && before_login() {
         println!(

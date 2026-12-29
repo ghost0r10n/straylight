@@ -91,6 +91,15 @@ To open it to some devices only: `stray expose 8080 --to laptop`.
 
 See who is there with `stray list`; other programs can read `stray list --json`. Remove a device with `stray remove laptop`. Change the password, with the program stopped, with `stray password`.
 
+## More than one network
+Each network lives on its own: other keys, other addresses, other devices. Create or join another one in the same way, and see them all with:
+```
+stray networks
+```
+With more than one, say which you mean by adding `-n` and its name: `stray start -n office`, `stray invite -n office`. Straylight never guesses. If two have the same name, the second one becomes `home-2`, on this computer only.
+
+`stray delete office` takes a network off this computer, with its keys, after asking you to write its name. It cannot be undone. To leave a network that somebody else owns, ask the owner to remove your device too.
+
 ## Leave it running
 `stray start` lasts as long as its terminal. To have the network come back by itself every time the computer turns on, stop it with Ctrl-C and run this, on Linux with systemd:
 ```

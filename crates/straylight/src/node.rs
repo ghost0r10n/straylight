@@ -312,6 +312,12 @@ impl Node {
             network: roster.network_name,
         }))
     }
+    /// Deletes the network from this computer, keys included. Files that are not ours stay.
+    /// The device must be stopped.
+    pub fn delete(dir: &Path) -> Result<()> {
+        // keys first. Settings last: until then the network is seen, and this can be repeated
+        Store::open(dir)?.wipe(&[KEYS, WEB, MINE, BOOK, ROSTER, SETTINGS], &["tor"])
+    }
     /// Creates a network. Returns the recovery key, shown only once. With a `password`, every
     /// invite and removal asks for it.
     pub fn create(

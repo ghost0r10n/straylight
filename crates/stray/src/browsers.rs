@@ -78,6 +78,9 @@ fn forget(domain: &str) {
     }
 }
 
+pub fn has_domain(dir: &Path) -> bool {
+    dir.join(CERTIFICATE).exists()
+}
 pub async fn domain(dir: &Path, domain: Option<String>, remove: bool) -> Result<()> {
     let (s, _) = crate::list::status(dir).await?;
     let old = s.names.as_ref().and_then(|n| n.domain.clone());

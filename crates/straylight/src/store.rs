@@ -77,6 +77,31 @@ impl Store {
             _ => Ok(()),
         }
     }
+    /// Deletes these files, half-written copies included, and these folders. Then the main one,
+    /// if nothing else is in it.
+    pub fn wipe(self, files: &[&str], folders: &[&str]) -> Result<()> {
+        for name in files {
+            for e in fs::read_dir(&self.dir)? {
+                let n = e?.file_name();
+                let half = n
+                    .to_str()
+                    .is_some_and(|n| n.starts_with(&format!(".{name}.")));
+                if half {
+                    fs::remove_file(self.dir.join(n))?;
+                }
+            }
+            self.remove(name)?;
+        }
+        for name in folders {
+            match fs::remove_dir_all(self.dir.join(name)) {
+                Err(e) if e.kind() != ErrorKind::NotFound => return Err(e.into()),
+                _ => {}
+            }
+        }
+        self.remove("in-use")?;
+        let _ = fs::remove_dir(&self.dir);
+        Ok(())
+    }
     /// Writes and swaps: an interruption never leaves half a file.
     pub fn save<T: Serialize>(&self, name: &str, value: &T) -> Result<()> {
         #[cfg(test)]

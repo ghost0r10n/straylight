@@ -1,6 +1,7 @@
 //! `stray list`, for people and for programs.
 use crate::autostart;
 use crate::control::{self, Answer, Command};
+use crate::look::{careful, done, faint, key, light, strong};
 use anyhow::{Context, Result, bail};
 use serde::Serialize;
 use std::path::Path;
@@ -74,7 +75,7 @@ pub async fn list(dir: &Path, json: bool) -> Result<()> {
     }
     show(&s, works);
     if let Some(l) = autostart::line(dir) {
-        println!("\n{l}");
+        println!("\n{}", faint(l));
     }
     Ok(())
 }
@@ -116,22 +117,28 @@ pub async fn web_address(dir: &Path, f: &Forward) -> Result<String> {
 }
 fn show(s: &NetworkStatus, works: bool) {
     println!(
-        "Private network “{}” · {} · path in use: {}",
-        s.network,
-        s.mode,
-        if s.tor_ready { s.path.as_str() } else { "none" }
+        "Private network “{}” · {}",
+        strong(&s.network),
+        faint(format!(
+            "{} · path in use: {}",
+            s.mode,
+            if s.tor_ready { s.path.as_str() } else { "none" }
+        ))
     );
     println!(
         "{}",
         if s.tor_ready {
-            "Connected to Tor.".into()
+            format!("{}Connected to Tor.", done())
         } else {
-            format!("Not connected: {}.", s.tor)
+            format!("{}Not connected: {}.", careful(), s.tor)
         }
     );
     println!(
-        "Device list checked with the owner: {}\n",
-        ago(s.list_confirmed)
+        "{}\n",
+        faint(format!(
+            "Device list checked with the owner: {}",
+            ago(s.list_confirmed)
+        ))
     );
     let w = s.devices.iter().map(|d| d.name.len()).max().unwrap_or(0);
     for d in &s.devices {
@@ -145,8 +152,9 @@ fn show(s: &NetworkStatus, works: bool) {
             "not connected right now"
         };
         println!(
-            "  {:w$}  {state}{}",
-            d.name,
+            "  {}{}  {state}{}",
+            light(d.this || d.connected || d.direct),
+            strong(format!("{:w$}", d.name)),
             if d.owner { ", owner" } else { "" }
         );
     }
@@ -157,7 +165,10 @@ fn show(s: &NetworkStatus, works: bool) {
         );
     }
     if !s.exposed.is_empty() {
-        println!("\nServices on this computer open to your devices:");
+        println!(
+            "\n{}",
+            strong("Services on this computer open to your devices:")
+        );
         for e in &s.exposed {
             match &e.only {
                 None => println!("  port {}  →  everyone", e.port),
@@ -166,11 +177,11 @@ fn show(s: &NetworkStatus, works: bool) {
         }
     }
     if !s.forwards.is_empty() {
-        println!("\nServices on your other devices, open here:");
+        println!("\n{}", strong("Services on your other devices, open here:"));
         for f in &s.forwards {
             println!("  {}:{}  →  127.0.0.1:{}", f.device, f.port, f.local);
             if let Some(a) = s.address(f, !works) {
-                println!("      web: {a}");
+                println!("      web: {}", key(a));
             }
         }
     }
