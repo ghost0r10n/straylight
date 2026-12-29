@@ -19,4 +19,6 @@ pre{margin:0;overflow-x:auto;font:500 1rem/1.7 ui-monospace,Menlo,Consolas,monos
 pre b{background:linear-gradient(#0000 45%,var(--light) 45% 92%,#0000 92%);font-weight:700}pre i{color:var(--soft);font-style:normal}
 code{font:500 .92em ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
 footer{padding:34px 0 50px;font-size:1.05rem;color:var(--soft)}footer p+p{margin-top:6px}
-.langs{display:flex;justify-content:flex-end;gap:20px;padding-top:14px;font-size:1rem;font-weight:600}.langs a{color:var(--soft);padding:4px 0}.langs [aria-current]{color:var(--ink);text-decoration:none;background:linear-gradient(#0000 55%,var(--light) 55% 94%,#0000 94%)}
+.langs{display:flex;justify-content:flex-end;gap:22px;padding-top:14px;font-size:1rem;font-weight:600}.langs a{display:flex;align-items:center;gap:8px;min-height:32px;color:var(--soft);text-decoration:none}.langs svg{width:33px;height:24px;transition:transform .15s}.langs a:hover svg{transform:rotate(-5deg) scale(1.1)}.langs a:hover span{text-decoration:underline}.langs [aria-current]{color:var(--ink)}.langs [aria-current] span{background:linear-gradient(#0000 55%,var(--light) 55% 94%,#0000 94%)}
+@media(max-width:400px){.langs{gap:14px}.langs a{gap:6px}.langs svg{width:29px;height:21px}}
+@media(max-width:360px){.langs a:not([aria-current]) span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}.langs a{min-width:36px}}

@@ -9,6 +9,14 @@ HERE = Path(__file__).parent
 OUT = HERE.parent / "docs"
 SITE = "https://ghost0r10n.github.io/straylight/"
 LANGS = {"en": "English", "it": "Italiano", "es": "Español"}
+EDGE = "M2.4 3.4Q18 1.5 33.5 2.9Q34.7 13 33.2 23.3Q18 24.9 2.9 22.9Q1.5 13 2.4 3.4z"
+FLAGS = {
+    "en": '<path fill="#24408f" d="M0 0h36v26H0z"/><path stroke="#fff" stroke-width="5.5" d="M0 0l36 26M36 0L0 26"/>'
+    '<path stroke="#d0312d" stroke-width="2" d="M0 0l36 26M36 0L0 26"/><path stroke="#fff" stroke-width="9" d="M18 0v26M0 13h36"/>'
+    '<path stroke="#d0312d" stroke-width="5" d="M18 0v26M0 13h36"/>',
+    "it": '<path fill="#fff" d="M0 0h36v26H0z"/><path fill="#1f9150" d="M0 0h12.6l-.5 26H0z"/><path fill="#d0312d" d="M23.6 0H36v26H24z"/>',
+    "es": '<path fill="#d0312d" d="M0 0h36v26H0z"/><path fill="#ffd92e" d="M0 7.9l36-.5v11.3l-36 .3z"/>',
+}
 PAGES = {"home": "", "docs": "docs/"}
 
 
@@ -65,6 +73,13 @@ def markdown(source):
     return "\n".join(out) + "</section>" * opened, index
 
 
+def flag(lang):
+    return (
+        f'<svg viewBox="0 0 36 26" aria-hidden="true"><clipPath id="flag-{lang}"><path d="{EDGE}"/></clipPath>'
+        f'<g clip-path="url(#flag-{lang})">{FLAGS[lang]}</g><path fill="none" stroke="#16181d" stroke-width="2.6" stroke-linejoin="round" d="{EDGE}"/></svg>'
+    )
+
+
 def fill(page, lang, texts):
     root = "../" * ((lang != "en") + PAGES[page].count("/"))
     where = lambda l: ("" if l == "en" else l + "/") + PAGES[page]
@@ -78,7 +93,7 @@ def fill(page, lang, texts):
             f'<link rel="alternate" hreflang="{l}" href="{SITE + where(l)}">' for l in LANGS
         ) + f'\n<link rel="alternate" hreflang="x-default" href="{SITE + where("en")}">',
         "languages": "".join(
-            f'<a href="{root + where(l) or "./"}" hreflang="{l}" lang="{l}"{" aria-current=true" * (l == lang)}>{n}</a>'
+            f'<a href="{root + where(l) or "./"}" hreflang="{l}" lang="{l}"{" aria-current=true" * (l == lang)}>{flag(l)}<span>{n}</span></a>'
             for l, n in LANGS.items()
         ),
     }
