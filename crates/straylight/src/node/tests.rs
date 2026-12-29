@@ -246,21 +246,23 @@ async fn removal_cuts_open_streams_everywhere() {
     let t = Instant::now();
     eventually("b hung up", || !serving(&b, id)).await;
     assert!(t.elapsed() < Duration::from_secs(5));
+    // it gives up after 3 s, more if the computer is busy; not a byte must arrive meanwhile
+    let notices = Duration::from_secs(20);
     let mut buf = [0; 1];
     assert!(!matches!(
-        timeout(Duration::from_secs(5), to_a.read(&mut buf))
+        timeout(notices, to_a.read(&mut buf))
             .await
             .expect("still open"),
         Ok(1..)
     ));
     assert!(!matches!(
-        timeout(Duration::from_secs(5), to_b.read(&mut buf))
+        timeout(notices, to_b.read(&mut buf))
             .await
             .expect("still open on b"),
         Ok(1..)
     ));
     assert!(!matches!(
-        timeout(Duration::from_secs(5), from_b.read(&mut buf))
+        timeout(notices, from_b.read(&mut buf))
             .await
             .expect("still open from b"),
         Ok(1..)

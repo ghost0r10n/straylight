@@ -3,14 +3,17 @@ use super::*;
 
 /// Sends numbered bytes through an echo and does something halfway.
 async fn halfway(b: &Pc, port: u16, what: impl AsyncFnOnce()) -> std::io::Result<bool> {
+    transfer(b, port, 6_000_000, what).await
+}
+async fn transfer(b: &Pc, port: u16, n: u32, what: impl AsyncFnOnce()) -> std::io::Result<bool> {
     let (mut r, mut w) = tokio::io::split(b.node.open("pc", port).await.unwrap());
-    let data: Vec<u8> = (0..6_000_000u32).map(|i| (i % 251) as u8).collect();
+    let data: Vec<u8> = (0..n).map(|i| (i % 251) as u8).collect();
     let sent = data.clone();
     let up = tokio::spawn(async move {
         w.write_all(&sent).await?;
         w.shutdown().await
     });
-    let mut got = vec![0; 2_000_000];
+    let mut got = vec![0; n as usize / 3];
     r.read_exact(&mut got).await?;
     what().await;
     r.read_to_end(&mut got).await?;
@@ -187,6 +190,7 @@ async fn slow_pair() -> (Pc, Pc, u16) {
     // about 0.5 MB/s for each path, like Tor, whoever calls
     for p in [&a, &b] {
         p.net.pace.store(6 * 1024, Relaxed);
+        p.node.set_paths(4);
     }
     drop_links(&a);
     drop_links(&b);
@@ -313,6 +317,30 @@ async fn extra_paths_are_few_and_refusable() {
             .await
             .unwrap()
     );
+}
+
+#[tokio::test]
+async fn one_path_unless_both_ask_for_more() {
+    let (a, b, port) = slow_pair().await;
+    let id = a.node.0.me;
+    let opened = || lock(&b.node.0.opened).get(&id).map_or(0, Vec::len);
+    let small = async || transfer(&b, port, 1_500_000, async || {}).await.unwrap();
+    b.node.set_paths(1);
+    assert!(small().await);
+    assert_eq!(opened(), 0);
+    // refused once: no more paths are wasted on it
+    a.node.set_paths(1);
+    b.node.set_paths(4);
+    for _ in 0..3 {
+        assert!(small().await);
+    }
+    assert_eq!((opened(), lanes(&b)), (3, 0));
+    // the other changes its mind and connects again
+    a.node.set_paths(4);
+    drop_links(&a);
+    drop_links(&b);
+    let r = halfway(&b, port, async || assert_eq!(lanes(&b), 3));
+    assert!(r.await.unwrap());
 }
 
 #[tokio::test]

@@ -132,6 +132,7 @@ impl Node {
         }
         if kind == Kind::Main {
             lock(&self.0.direct_tries).remove(&id);
+            lock(&self.0.one_path).remove(&id);
         }
         self.spawn(self.clone().serve_link(link.clone(), inbound));
         self.0.arrived.send_replace(());

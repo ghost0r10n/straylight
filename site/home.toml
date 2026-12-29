@@ -442,9 +442,9 @@ it = "Non ripara un dispositivo infetto e non ti difende da chi hai invitato tu.
 es = "No arregla un dispositivo infectado ni te defiende de alguien a quien has invitado."
 
 [no_4]
-en = "Replace a fast connection. Over Tor, expect about half a megabyte per second, around one on big files, with a pause now and then."
-it = "Non sostituisce una connessione veloce. Su Tor aspettati circa mezzo megabyte al secondo, intorno a uno sui file grandi, con qualche pausa ogni tanto."
-es = "No sustituye a una conexión rápida. Por Tor, cuenta con medio megabyte por segundo, alrededor de uno con archivos grandes, y alguna pausa de vez en cuando."
+en = "Replace a fast connection. Over Tor, expect about half a megabyte per second, with a pause now and then."
+it = "Non sostituisce una connessione veloce. Su Tor aspettati circa mezzo megabyte al secondo, con qualche pausa ogni tanto."
+es = "No sustituye a una conexión rápida. Por Tor, cuenta con medio megabyte por segundo, y alguna pausa de vez en cuando."
 
 [limits_test]
 en = "**This is a test version.** No outside expert has reviewed its security yet, so do not rely on it for anything sensitive. If you know how to look for flaws, [we would love your eyes on it](https://github.com/ghost0r10n/straylight/blob/main/SECURITY.md). In some countries and on some networks Tor is blocked or forbidden: check first."

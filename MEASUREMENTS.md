@@ -134,7 +134,7 @@ Cause: after a cut Arti believes that its first relays are down, and refuses at 
 **Also checked:** the full test passed twice on the final version, nothing outside Tor; a download carried on after 20 and 60 s without network; 0.4.0 together with the new version, both ways; an Android 15 emulator read from a PC after the screen had been off, 9 times out of 9, in 3-9 s (before: one wait of 78 s in 5). **Not tested:** whole days, a real phone, cuts longer than a minute.
 
 ## Version 0.4.0 — 24 December 2026
-**Big files over four paths.** The real program, a 20 MB file over real Tor, one download after the other in random order, all with the same entry point into Tor. 15 rounds, of which one did not start because the devices were not connected in time.
+**Big files over four paths.** Since 0.5.0 this is off unless both devices are started with `--paths 4`. The real program, a 20 MB file over real Tor, one download after the other in random order, all with the same entry point into Tor. 15 rounds, of which one did not start because the devices were not connected in time.
 
 | 14 rounds | 0.3.0, one path | 0.4.0, four paths |
 |---|---|---|
@@ -144,6 +144,8 @@ Cause: after a cut Arti believes that its first relays are down, and refuses at 
 | Files intact | 14 | 14 |
 
 Four paths won 13 times out of 14. The first 5 MB take as long as before (about 8 s): an extra path takes 4 s to open, up to 13. The target speed of 1 MB/s is met on 20 MB, not on 10. An earlier series with a nearly final version gave 0.60 and 1.20 MB/s, with one download out of 15 lost: the only link broke a minute after the invite (see "Still open" in DESIGN).
+
+On 29 December, with the new default, one download each at the same time over real Tor: 20 MB at 0.53 MB/s with one path and at 0.87 with `--paths 4` on both. With `--paths 4` on one side only, three files of 8 MB in a row opened two extra paths in all: the refusal is remembered.
 
 **A very big file:** 500 MB in 269 s, 1.86 MB/s, intact. Three extra paths opened in all, none lost; at most 57 MB of memory on each side. One run only.
 

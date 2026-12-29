@@ -183,7 +183,24 @@ stray domain --remove
 
 ## {speed} Velocidad
 
-Por Tor, cuenta con medio megabyte por segundo, alrededor de uno con archivos de 20 MB o más, y un segundo de espera aproximadamente. Va bien para documentos, fotos, sitios web y terminales. No para vídeo ni copias de seguridad grandes.
+Por Tor, cuenta con medio megabyte por segundo y un segundo de espera aproximadamente. Va bien para documentos, fotos, sitios web y terminales. No para vídeo ni copias de seguridad grandes.
+
+### Archivos grandes, casi el doble de rápido
+Para los archivos grandes, Straylight puede usar hasta cuatro caminos de Tor a la vez. Inícialo así en **los dos** dispositivos, o no cambiará nada:
+
+```
+stray start --paths 4
+```
+
+Si se inicia con el ordenador:
+
+```
+stray autostart --paths 4
+```
+
+> Es decisión tuya. Más caminos gastan más del ancho de banda que prestan los voluntarios, y algunos repetidores podrían frenarte o rechazarte. Con un solo camino, como siempre, usas Tor como cualquier otra persona, y eres algo más discreto.
+
+### Sin Tor, solo si lo pides
 
 Dos dispositivos que confían el uno en el otro también pueden hablarse **directamente, sin Tor**. Pídelo en los dos, nombrando al otro. En el ordenador de casa:
 
@@ -263,7 +280,7 @@ Escríbenos en [GitHub](https://github.com/ghost0r10n/straylight/issues). No peg
 |---|---|
 | `stray create NETWORK --name DEVICE` | Crea una red. Este dispositivo es su propietario |
 | `stray start` | Mantiene encendido este dispositivo. Ctrl-C lo para |
-| `stray start --paths 1` | Usa un solo camino de Tor para archivos grandes: más lento, algo más discreto |
+| `stray start --paths 4` | Usa hasta cuatro caminos de Tor para archivos grandes, si el otro dispositivo también lo hace. Vale también para `autostart` |
 | `stray start --direct NAMES` | Permite la conexión directa con estos dispositivos |
 | `stray autostart` | Se inicia con el ordenador. `--off` para dejarlo |
 | `stray invite` | Crea un código de invitación |

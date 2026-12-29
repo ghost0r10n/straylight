@@ -6,7 +6,7 @@ Status: version 0.4.0 and what is being tried on top of it. Everything goes thro
 |---|---|---|
 | Tor | Arti, inside the program | No separate program, suitable for Android, faster starts in our test. Replaceable: a single place in the code uses it |
 | Links | One per pair of devices, with many streams | Avoids rebuilding the path, Arti's weak spot |
-| Large files | Up to four paths at once, only while a lot is going through | About twice as fast. Eight or twelve do not help. `stray start --paths 1` turns it off |
+| Large files | One path. Up to four at once, only while a lot is going through, if both devices ask with `--paths` | Four are about twice as fast, eight or twelve do not help. They take more from the volunteers, so nobody uses them without knowing |
 | Encryption between devices | Noise, through `snow`; streams with `yamux` | Known and proven. It comes on top of Tor's own |
 | Network | Names and ports. No private IPs for now | No administrator rights |
 | Mode | Tor only. Each device can allow a direct connection with devices it names, until it restarts | Nobody can take a device off Tor from outside, not even the owner: it takes a command on both |
@@ -55,13 +55,13 @@ Tor paths die, sometimes without telling anyone. Every byte of a stream has a nu
 - **Side effect:** a removed device is not told. Its open downloads get no more bytes at once, and fail within about three minutes.
 
 ## Big transfers over several paths
-A big file is cut into numbered pieces that travel over up to four links between the same two devices and are put back in order on arrival (`resume.rs`). The first one is the usual link; the others are opened by whoever opened the stream.
+Off unless both devices are started with `--paths`. Then a big file is cut into numbered pieces that travel over up to four links between the same two devices and are put back in order on arrival (`resume.rs`). The first one is the usual link; the others are opened by whoever opened the stream.
 - **When:** more than 512 KB within 12 seconds, or 128 KB and still going after 4 seconds, which means a slow path. Pages and messages stay on the main link.
 - **Clogged paths:** each path is entrusted with about a second and a half of its own pace. A piece that is late (2 s) is sent again over a path with nothing new to carry.
-- **Brakes:** at most 24 extra paths an hour for each device, longer and longer waits when they cannot be opened, closed after a few minutes without use. Either side can refuse. Permissions are checked again for every path.
+- **Brakes:** at most 24 extra paths an hour for each device, longer and longer waits when they cannot be opened, closed after a few minutes without use. Either side can refuse; whoever wants one path says so, and is not asked again until the two connect anew. Permissions are checked again for every path.
 - **Older versions** (0.3.0) do not know about it: the transfer goes on over one path.
 
-**What it costs.** Each path crosses other relays, so a few more of them see that something is going through, though not who or what. All paths enter Tor from the same place. Tor's own study of using several paths (proposal 329) warns that this may help someone who watches both ends to match them. A registered device could already make us open paths by connecting again and again, so for that attack nothing new is given away. This is our reading, not a proof: an outside review should look at it. Whoever prefers discretion to speed uses `--paths 1`.
+**What it costs.** Each path crosses other relays, so a few more of them see that something is going through, though not who or what. All paths enter Tor from the same place. Tor's own study of using several paths (proposal 329) warns that this may help someone who watches both ends to match them. A registered device could already make us open paths by connecting again and again, so for that attack nothing new is given away. This is our reading, not a proof: an outside review should look at it. This, and the load on the volunteers, is why one path is the default.
 
 ## Names for web pages
 One door on 127.0.0.1 answers for all the web pages of the other devices: it reads the name in the request (`Host`) and leads it to the right service. The names are chosen by whoever connects, so another device cannot make one appear here.

@@ -42,6 +42,13 @@ struct Cli {
     #[command(subcommand)]
     action: Action,
 }
+#[derive(clap::Args)]
+struct Paths {
+    /// Tor paths a big file may use at once, up to 4, if the other device allows it too. Faster,
+    /// but it takes more from the volunteers: some relays may slow you down or refuse you
+    #[arg(long, value_name = "NUMBER", default_value_t = 1, value_parser = clap::value_parser!(u8).range(1..=4))]
+    paths: u8,
+}
 #[derive(Subcommand)]
 enum Action {
     /// Create a new network: this device becomes its owner
@@ -66,9 +73,8 @@ enum Action {
     },
     /// Keep this device running (leave it open; Ctrl-C to stop)
     Start {
-        /// Tor paths a big file may use at once. More is faster, one is a bit more discreet
-        #[arg(long, default_value_t = 4, value_parser = clap::value_parser!(u8).range(1..=4))]
-        paths: u8,
+        #[command(flatten)]
+        paths: Paths,
         /// Allow a direct connection, without Tor, with these devices: much faster, but each
         /// of the two learns the other's IP address. They must allow it too. Not remembered
         #[arg(long, value_name = "NAMES", value_delimiter = ',')]
@@ -77,8 +83,10 @@ enum Action {
     /// Start by itself when the computer turns on, and stay up without a terminal
     Autostart {
         /// Stop, and no longer start by itself
-        #[arg(long)]
+        #[arg(long, conflicts_with = "paths")]
         off: bool,
+        #[command(flatten)]
+        paths: Paths,
     },
     /// Invite a device: shows a code that works once, for 10 minutes
     Invite,
@@ -354,7 +362,7 @@ async fn act(action: Action, dir: &Path) -> Result<()> {
         }
         Action::Networks { .. } => {}
         Action::Delete { .. } => networks::delete(dir).await?,
-        Action::Start { paths, direct } => start(dir, paths, &direct).await?,
+        Action::Start { paths, direct } => start(dir, paths.paths, &direct).await?,
         Action::Join { code, name } => {
             must_be_free(dir)?;
             let code = match code {
@@ -419,8 +427,8 @@ async fn act(action: Action, dir: &Path) -> Result<()> {
                 }
             );
         }
-        Action::Autostart { off: false } => autostart::on(dir).await?,
-        Action::Autostart { off: true } => autostart::off(dir)?,
+        Action::Autostart { off: false, paths } => autostart::on(dir, paths.paths).await?,
+        Action::Autostart { off: true, .. } => autostart::off(dir)?,
         Action::Invite => invite(dir).await?,
         Action::List { json } => list::list(dir, json).await?,
         Action::Domain { domain, remove } => browsers::domain(dir, domain, remove).await?,
@@ -491,6 +499,17 @@ async fn act(action: Action, dir: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Nothing if there is one path, as usual.
+fn many_paths(paths: u8) {
+    if paths > 1 {
+        println!(
+            "{}{} for big files. They take more of the bandwidth volunteers lend:\nsome relays may slow you down or refuse you. It works only if the other device is started\nwith --paths too. To go back: start again without it.\n",
+            careful(),
+            warn(format!("UP TO {paths} TOR PATHS AT ONCE"))
+        );
+    }
+}
+
 async fn start(dir: &Path, paths: u8, direct: &[String]) -> Result<()> {
     let node = Node::start(dir).await?;
     node.set_paths(paths.into());
@@ -499,6 +518,7 @@ async fn start(dir: &Path, paths: u8, direct: &[String]) -> Result<()> {
         eprintln!("Web addresses by name are off: {e}");
     }
     let name = node.status().network;
+    many_paths(paths);
     if direct.is_empty() {
         println!(
             "{}Private network “{}”, Tor only. Connecting to Tor…",

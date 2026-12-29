@@ -1,6 +1,8 @@
 //! Streams towards services: opening, resuming, spreading over more paths, serving.
 use super::*;
 
+/// Part of the protocol: whoever hears it stops asking.
+const ONE_PATH: &str = "one path only";
 impl Node {
     /// Opens a stream to a service, without local ports.
     pub async fn open(&self, device: &str, port: u16) -> Result<Stream> {
@@ -115,7 +117,9 @@ impl Node {
             let big = moved >= BIG || (moved >= BIG / 4 && t > SLOW);
             let want = self.0.paths.load(Relaxed) - 1;
             lanes.retain(|(_, over)| !over.is_cancelled());
-            let other_ways = !lock(&self.0.narrow).contains(&id) && self.direct(&id).is_none();
+            let other_ways = !lock(&self.0.narrow).contains(&id)
+                && !lock(&self.0.one_path).contains(&id)
+                && self.direct(&id).is_none();
             if !big || lanes.len() >= want || !other_ways {
                 continue;
             }
@@ -138,6 +142,11 @@ impl Node {
                             Ok(over) => lanes.push((link, over)),
                             Err(_) => return,
                         }
+                    }
+                    Ok((_, Reply::Denied(why))) if why == ONE_PATH => {
+                        lock(&self.0.one_path).insert(id);
+                        self.extra(&id).iter().for_each(|l| l.close());
+                        return;
                     }
                     Ok(_) => return, // they would rather not
                     Err(e) => {
@@ -286,7 +295,10 @@ impl Node {
                         .filter(|x| x.serves == Some(port) && !many)
                         .map(|x| x.handle.clone())
                 };
-                let h = h.filter(|_| self.0.paths.load(Relaxed) > 1 && self.allowed(port, &peer));
+                if self.0.paths.load(Relaxed) == 1 {
+                    return channel::send(&mut s, &Reply::Denied(ONE_PATH.into())).await;
+                }
+                let h = h.filter(|_| self.allowed(port, &peer));
                 let Some(h) = h else {
                     let why = "no more lanes for this stream".to_owned();
                     return channel::send(&mut s, &Reply::Denied(why)).await;

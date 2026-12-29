@@ -114,7 +114,9 @@ Now the laptop finds it at `http://photos.home.localhost:7777`. Right after an i
 **In some countries and on some networks Tor is blocked or forbidden.** Check before using it. This version cannot get around blocks.
 
 ## How fast it is
-Fine for documents, photos, websites and terminals. Not for video or large backups: expect about half a megabyte per second at first, about one on files of 20 MB or more, and a delay of about one second. Big files travel over up to four Tor paths at once; `stray start --paths 1` keeps to a single one, slower and a bit more discreet. If a path breaks halfway, a download pauses and then carries on from where it was. The numbers are in [MEASUREMENTS.md](MEASUREMENTS.md).
+Fine for documents, photos, websites and terminals. Not for video or large backups: expect about half a megabyte per second, and a delay of about one second. If a path breaks halfway, a download pauses and then carries on from where it was. The numbers are in [MEASUREMENTS.md](MEASUREMENTS.md).
+
+Big files can go about twice as fast over up to four Tor paths at once. Start **both** devices with `stray start --paths 4`. It is off by default because it takes more of the bandwidth volunteers lend, and some relays may slow down or refuse who overdoes it: that is your choice to make. One path is also a bit more discreet.
 
 ## Faster, without Tor: only if you ask
 Two devices that trust each other can talk directly. It is off, and it stays off unless you ask for it **on both**, naming the other one:

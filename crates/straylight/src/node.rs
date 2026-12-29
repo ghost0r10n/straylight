@@ -185,6 +185,8 @@ struct Inner {
     extra_failures: Mutex<HashMap<DeviceId, u32>>,
     /// devices whose version only knows one path
     narrow: Mutex<HashSet<DeviceId>>,
+    /// want a single path; forgotten when they connect again
+    one_path: Mutex<HashSet<DeviceId>>,
     /// devices that may learn our IP address; never saved
     direct: Mutex<HashSet<DeviceId>>,
     /// when to try a direct connection again, and failures so far
@@ -410,11 +412,12 @@ impl Node {
             sessions: Mutex::default(),
             arrived: watch::Sender::new(()),
             dialing: Mutex::default(),
-            paths: AtomicUsize::new(MAX_LANES),
+            paths: AtomicUsize::new(1),
             dialing_extra: Mutex::default(),
             opened: Mutex::default(),
             extra_failures: Mutex::default(),
             narrow: Mutex::default(),
+            one_path: Mutex::default(),
             direct: Mutex::default(),
             direct_tries: Mutex::default(),
             asking: Mutex::default(),
@@ -460,8 +463,9 @@ impl Node {
     fn roster(&self) -> Arc<Roster> {
         self.0.roster.borrow().clone()
     }
-    /// Tor paths a big transfer may use at once, 1 to 4 (the default). One is slower and a little
-    /// more discreet.
+    /// Tor paths a big transfer may use at once, 1 (the default) to 4. More is faster on big files
+    /// but takes more of what volunteers lend, and relays may slow down or refuse who overdoes it.
+    /// The other device must allow it too.
     pub fn set_paths(&self, n: usize) {
         self.0.paths.store(n.clamp(1, MAX_LANES), Relaxed);
     }

@@ -183,7 +183,24 @@ stray domain --remove
 
 ## {speed} Speed
 
-Over Tor, expect about half a megabyte per second, around one on files of 20 MB or more, and a delay of about one second. Fine for documents, photos, websites and terminals. Not for video or large backups.
+Over Tor, expect about half a megabyte per second and a delay of about one second. Fine for documents, photos, websites and terminals. Not for video or large backups.
+
+### Big files, about twice as fast
+Straylight can use up to four Tor paths at once for big files. Start it this way on **both** devices, or nothing changes:
+
+```
+stray start --paths 4
+```
+
+If it starts with the computer:
+
+```
+stray autostart --paths 4
+```
+
+> This is your choice. More paths take more of the bandwidth volunteers lend, and some relays may slow you down or refuse you. With one path, as usual, you use Tor like anybody else, and are a bit more discreet.
+
+### Without Tor, only if you ask
 
 Two devices that trust each other can also talk **directly, without Tor**. Ask for it on both, naming the other. On the home computer:
 
@@ -263,7 +280,7 @@ Tell us on [GitHub](https://github.com/ghost0r10n/straylight/issues). Never past
 |---|---|
 | `stray create NETWORK --name DEVICE` | Creates a network. This device is its owner |
 | `stray start` | Keeps this device on. Ctrl-C stops it |
-| `stray start --paths 1` | Uses a single Tor path for big files: slower, a bit more discreet |
+| `stray start --paths 4` | Uses up to four Tor paths for big files, if the other device does too. Also for `autostart` |
 | `stray start --direct NAMES` | Allows a direct connection with these devices |
 | `stray autostart` | Starts with the computer. `--off` to stop |
 | `stray invite` | Makes an invite code |

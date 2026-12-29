@@ -5,6 +5,7 @@
 - a clearer look in the terminal, and an invite QR code that can be read on dark screens too; scripts still get plain text
 
 New since 0.4.0:
+- **one Tor path for everything, unless you ask for more.** 0.4.0 used up to four for big files, which takes more from the volunteers. To have that speed back, start both devices with `--paths 4`; `stray autostart` takes it too
 - invites that survive a dropped line, and are ready sooner
 - both sides confirm the check number, and nothing is saved before the yes. **Scripts that use `stray join` must now answer `y`**
 - `stray autostart`: the network comes back by itself when the computer turns on

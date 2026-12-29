@@ -45,18 +45,27 @@ fn quoted(p: &Path) -> Result<String> {
     Ok(format!("\"{}\"", s.replace('%', "%%").replace('$', "$$")))
 }
 /// `direct` is left out on purpose: showing one's IP address is asked for every time.
-fn service(program: &Path, dir: &Path, linger: bool) -> Result<String> {
+fn service(program: &Path, dir: &Path, linger: bool, paths: u8) -> Result<String> {
     if program.as_os_str().as_bytes().contains(&b'$') {
         bail!("systemd cannot use this path: {}", program.display());
     }
     Ok(format!(
-        "{OURS}{}[Unit]\nDescription=Straylight, private network over Tor\nStartLimitIntervalSec=0\n\n[Service]\nExecStart={} --folder {} start\nRestart=always\nRestartSec=5\nRestartSteps=6\nRestartMaxDelaySec=300\nUMask=0077\nNoNewPrivileges=yes\n\n[Install]\nWantedBy=default.target\n",
+        "{OURS}{}[Unit]\nDescription=Straylight, private network over Tor\nStartLimitIntervalSec=0\n\n[Service]\nExecStart={} --folder {} start{}\nRestart=always\nRestartSec=5\nRestartSteps=6\nRestartMaxDelaySec=300\nUMask=0077\nNoNewPrivileges=yes\n\n[Install]\nWantedBy=default.target\n",
         if linger { LINGER } else { "" },
         quoted(program)?,
-        quoted(dir)?
+        quoted(dir)?,
+        many(paths)
     ))
 }
 
+/// The option to write, if it is not the usual one.
+fn many(paths: u8) -> String {
+    if paths > 1 {
+        format!(" --paths {paths}")
+    } else {
+        String::new()
+    }
+}
 fn systemctl(args: &[&str]) -> Result<String> {
     let out = Program::new("systemctl").arg("--user").args(args).output();
     let out = out.context("there is no systemd here")?;
@@ -125,7 +134,7 @@ fn take_away(path: &Path, unit: &str) -> Result<()> {
     Ok(())
 }
 
-pub async fn on(dir: &Path) -> Result<()> {
+pub async fn on(dir: &Path, paths: u8) -> Result<()> {
     if !dir.join("settings.json").exists() {
         bail!("there is no network here yet: use `stray create` or `stray join`");
     }
@@ -137,7 +146,7 @@ pub async fn on(dir: &Path) -> Result<()> {
     let (base, unit) = (folder()?, unit(dir));
     let path = base.join(&unit);
     let before = ours(&path)?;
-    service(&program, dir, false)?; // errors now, before touching anything
+    service(&program, dir, false, paths)?; // errors now, before touching anything
     reach_systemd()?;
     let running = systemctl(&["is-active", &unit]).is_ok();
     if !running && control::Client::open(dir).await.is_ok() {
@@ -154,7 +163,7 @@ pub async fn on(dir: &Path) -> Result<()> {
             .output();
         linger |= before_login();
     }
-    let text = service(&program, dir, linger)?;
+    let text = service(&program, dir, linger, paths)?;
     let same = before.as_ref() == Some(&text);
     std::fs::create_dir_all(&base)?;
     std::fs::write(&path, &text)?;
@@ -188,9 +197,12 @@ pub async fn on(dir: &Path) -> Result<()> {
             "It starts by itself when you log in. To have it as soon as the computer turns on,\nrun this once:\n\n  sudo loginctl enable-linger \"$(id -un)\"\n"
         );
     }
+    crate::many_paths(paths);
     println!(
-        "Always over Tor only: a direct connection must be asked for each time.\n\nThe program must stay where it is: {}\nIf you move or update it, run this command again.\n\nTo stop it for now: systemctl --user stop '{unit}'\nTo go back:         stray autostart --off{}",
+        "Always over Tor only: a direct connection must be asked for each time.\n\nThe program must stay where it is: {}\nIf you move or update it, run again: stray autostart{}{}\n\nTo stop it for now: systemctl --user stop '{unit}'\nTo go back:         stray autostart --off{}",
         program.display(),
+        many(paths),
+        crate::networks::flag(dir),
         crate::networks::flag(dir)
     );
     Ok(())
@@ -235,7 +247,7 @@ mod tests {
         let p = Path::new("/home/ann/my \"50%\" $HOME\\x");
         assert_eq!(quoted(p).unwrap(), r#""/home/ann/my \"50%%\" $$HOME\\x""#);
         assert!(quoted(Path::new("/a\nExecStart=/bin/evil")).is_err());
-        assert!(service(Path::new("/a$b/stray"), p, false).is_err());
+        assert!(service(Path::new("/a$b/stray"), p, false, 1).is_err());
         assert_eq!(
             unit(Path::new("/home/ann/my-net")),
             r"straylight-home-ann-my\x2dnet.service"
@@ -243,8 +255,10 @@ mod tests {
     }
     #[test]
     fn it_never_starts_with_a_direct_connection() {
-        let s = service(Path::new("/bin/stray"), Path::new("/n"), true).unwrap();
+        let s = service(Path::new("/bin/stray"), Path::new("/n"), true, 1).unwrap();
         assert!(s.contains("ExecStart=\"/bin/stray\" --folder \"/n\" start\n"));
         assert!(s.starts_with(OURS) && s.contains(LINGER));
+        let s = service(Path::new("/bin/stray"), Path::new("/n"), true, 4).unwrap();
+        assert!(s.contains("--folder \"/n\" start --paths 4\n"));
     }
 }
