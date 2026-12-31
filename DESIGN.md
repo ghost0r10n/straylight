@@ -1,5 +1,5 @@
 # Design
-Status: version 0.4.0 and what is being tried on top of it. Everything goes through Tor; the one exception, off by default, is in "Direct connections". Numbers are in [MEASUREMENTS.md](MEASUREMENTS.md).
+Status: version 0.5.0. Everything goes through Tor; the one exception, off by default, is in "Direct connections". Numbers are in [MEASUREMENTS.md](MEASUREMENTS.md).
 
 ## Choices
 | Topic | Choice | Why |

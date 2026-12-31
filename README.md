@@ -1,7 +1,5 @@
 <h1><picture><source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg"><img src="docs/logo.svg" alt="Straylight" height="64"></picture></h1>
 
-> **This is a beta: 0.5.0-beta.3.** If you want the version tried for longer, take 0.4.0.
-
 **Your own private network. No company in the middle.**
 
 Take back the free network.
@@ -55,7 +53,7 @@ Do this on both devices. It needs nothing else, on any common Linux since about 
 
 **From source,** with Rust 1.92 or newer:
 ```
-git clone -b 0.5.0 https://github.com/ghost0r10n/straylight
+git clone https://github.com/ghost0r10n/straylight
 cd straylight
 cargo build --release        # the command ends up in target/release/stray
 ```

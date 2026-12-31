@@ -1,25 +1,26 @@
-**Beta.** It is here to be tried: if you want the version tried for longer, take 0.4.0. No outside expert has reviewed its security yet: do not rely on it for anything sensitive.
+**Test version.** No outside expert has reviewed its security yet: do not rely on it for anything sensitive.
 
-**New in beta.3:**
-- several networks on one computer: `stray networks` shows them, `-n NAME` chooses one, `stray delete` takes one away
-- a clearer look in the terminal, and an invite QR code that can be read on dark screens too; scripts still get plain text
+**[The guide](https://ghost0r10n.github.io/straylight/docs/)** says how to install it, connect two devices and fix common problems. Also [in italiano](https://ghost0r10n.github.io/straylight/it/docs/) and [en español](https://ghost0r10n.github.io/straylight/es/docs/).
 
-New since 0.4.0:
-- **one Tor path for everything, unless you ask for more.** 0.4.0 used up to four for big files, which takes more from the volunteers. To have that speed back, start both devices with `--paths 4`; `stray autostart` takes it too
-- invites that survive a dropped line, and are ready sooner
-- both sides confirm the check number, and nothing is saved before the yes. **Scripts that use `stray join` must now answer `y`**
-- `stray autostart`: the network comes back by itself when the computer turns on
-- names instead of port numbers, and https on a domain of your own (`stray domain`)
-- a direct connection, without Tor, only if you ask for it on both devices: each learns the other's Internet address
-- a faster return after a network cut, and less work for the processor
-- `stray list --json`, for other programs
-- two locked-down devices in Docker, to try it on one computer
+**New since 0.4.0**
+- **Start with the computer:** `stray autostart` brings the network back by itself.
+- **Names instead of port numbers,** and https on a domain of your own with `stray domain`.
+- **Several networks on one computer:** `stray networks` shows them, `-n NAME` chooses one, `stray delete` takes one away.
+- **Steadier invites:** they survive a dropped line, are ready sooner, and show a QR code.
+- **A direct connection, without Tor, only if you ask for it on both devices:** each learns the other's Internet address.
+- A faster return after a network cut, and less work for the processor.
+- A clearer look in the terminal, and `stray list --json` for other programs.
+- Two locked-down devices in Docker, to try it on one computer.
 
-**Fixed since beta.2, update every device:**
-- an invited device that joined with a copy of another one's Tor key could stop Straylight from starting on the owner's computer
-- one device could open links without limit: now at most 16
-- with a slow disk, the last connection of a removed device closed only once the new list was saved: now it closes at once
+**What changes for you**
+- **One Tor path for everything, unless you ask for more.** 0.4.0 used up to four for big files, which takes more from the volunteers. To have that speed back, start both devices with `--paths 4`.
+- **Both sides confirm the check number,** and nothing is saved before the yes. Scripts that use `stray join` must now answer `y`.
 
-Thanks to [DrTtnk](https://github.com/DrTtnk) for the Docker setup and for the review of beta.1. Who may attack and what we defend is now written in THREAT-MODEL.md.
+**Security: update every device**
+- An invited device that joined with a copy of another one's Tor key could stop Straylight from starting on the owner's computer.
+- One device could open links without limit: now at most 16.
+- With a slow disk, the last connection of a removed device closed only once the new list was saved: now it closes at once.
 
-It works together with 0.4 and with the betas. How to install it and connect two devices is in the README. Found a problem? Open an issue, without invite codes, keys or .onion addresses.
+Who may attack and what we defend is in [THREAT-MODEL.md](https://github.com/ghost0r10n/straylight/blob/main/THREAT-MODEL.md). Thanks to [DrTtnk](https://github.com/DrTtnk) for the Docker setup and for the review of the first beta.
+
+It works together with 0.4 and with the betas. The ARM file is built in the same way but has not been tried yet. Found a problem? Open an issue, without invite codes, keys or .onion addresses.
