@@ -128,7 +128,7 @@ They still find and recognise each other through Tor. Then they switch, if the n
 - each of the two learns the Internet address of the other, and removing it later does not make it forget;
 - whoever runs your connection can see that the two talk to each other, when and how much.
 
-It works inside the same home, and between two homes when both have IPv6 or when both routers keep port numbers as they are, as many do. On mobile networks it rarely works. Otherwise it stays on Tor, at the usual speed. If the direct connection drops, transfers go on over Tor. If Tor does not work, the direct one closes too. It is not remembered: start without `--direct` and everything goes through Tor again.
+It works inside the same home, and between two homes when both have IPv6 or when both routers keep port numbers as they are, as many do. On mobile networks it rarely works. Otherwise it stays on Tor, at the usual speed. If the direct connection drops, transfers go on over Tor. If Tor does not work, the direct one closes too. To go back, start without `--direct`: everything goes through Tor again. `stray autostart --direct laptop` asks for it every time the computer starts.
 
 ## Help Tor grow
 Everything Straylight does travels on bandwidth somebody donated. Do not waste it, and if it is useful to you, give some back:

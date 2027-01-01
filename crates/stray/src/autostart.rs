@@ -44,8 +44,7 @@ fn quoted(p: &Path) -> Result<String> {
     let s = s.replace('\\', "\\\\").replace('"', "\\\"");
     Ok(format!("\"{}\"", s.replace('%', "%%").replace('$', "$$")))
 }
-/// `direct` is left out on purpose: showing one's IP address is asked for every time.
-fn service(program: &Path, dir: &Path, linger: bool, paths: u8) -> Result<String> {
+fn service(program: &Path, dir: &Path, linger: bool, options: &str) -> Result<String> {
     if program.as_os_str().as_bytes().contains(&b'$') {
         bail!("systemd cannot use this path: {}", program.display());
     }
@@ -54,17 +53,25 @@ fn service(program: &Path, dir: &Path, linger: bool, paths: u8) -> Result<String
         if linger { LINGER } else { "" },
         quoted(program)?,
         quoted(dir)?,
-        many(paths)
+        options
     ))
 }
 
-/// The option to write, if it is not the usual one.
-fn many(paths: u8) -> String {
-    if paths > 1 {
-        format!(" --paths {paths}")
-    } else {
-        String::new()
+/// What to write after `start`. The names end up in a systemd file: only real ones get there.
+fn options(paths: u8, direct: &[String]) -> Result<String> {
+    let plain = |b: u8| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-';
+    let real = |n: &str| !n.is_empty() && !n.starts_with('-') && n.bytes().all(plain);
+    if let Some(n) = direct.iter().find(|n| !real(n)) {
+        bail!("“{}” cannot be the name of a device", n.escape_debug());
     }
+    let mut s = String::new();
+    if paths > 1 {
+        s += &format!(" --paths {paths}");
+    }
+    if !direct.is_empty() {
+        s += &format!(" --direct {}", direct.join(","));
+    }
+    Ok(s)
 }
 fn systemctl(args: &[&str]) -> Result<String> {
     let out = Program::new("systemctl").arg("--user").args(args).output();
@@ -134,10 +141,14 @@ fn take_away(path: &Path, unit: &str) -> Result<()> {
     Ok(())
 }
 
-pub async fn on(dir: &Path, paths: u8) -> Result<()> {
-    if !dir.join("settings.json").exists() {
+pub async fn on(dir: &Path, paths: u8, direct: &[String]) -> Result<()> {
+    let Some(saved) = straylight::Node::saved(dir)? else {
         bail!("there is no network here yet: use `stray create` or `stray join`");
+    };
+    if saved.device.is_some_and(|d| direct.contains(&d)) {
+        bail!(crate::OWN_NAME);
     }
+    let options = &options(paths, direct)?;
     let dir = &dir.canonicalize()?;
     let program = std::env::current_exe()?;
     if !program.exists() {
@@ -146,7 +157,7 @@ pub async fn on(dir: &Path, paths: u8) -> Result<()> {
     let (base, unit) = (folder()?, unit(dir));
     let path = base.join(&unit);
     let before = ours(&path)?;
-    service(&program, dir, false, paths)?; // errors now, before touching anything
+    service(&program, dir, false, options)?; // errors now, before touching anything
     reach_systemd()?;
     let running = systemctl(&["is-active", &unit]).is_ok();
     if !running && control::Client::open(dir).await.is_ok() {
@@ -163,7 +174,7 @@ pub async fn on(dir: &Path, paths: u8) -> Result<()> {
             .output();
         linger |= before_login();
     }
-    let text = service(&program, dir, linger, paths)?;
+    let text = service(&program, dir, linger, options)?;
     let same = before.as_ref() == Some(&text);
     std::fs::create_dir_all(&base)?;
     std::fs::write(&path, &text)?;
@@ -197,11 +208,25 @@ pub async fn on(dir: &Path, paths: u8) -> Result<()> {
             "It starts by itself when you log in. To have it as soon as the computer turns on,\nrun this once:\n\n  sudo loginctl enable-linger \"$(id -un)\"\n"
         );
     }
+    println!();
     crate::many_paths(paths);
+    if direct.is_empty() {
+        println!("Tor only.\n");
+    } else {
+        crate::direct_warning(direct, "run `stray autostart` again without --direct.");
+        let (s, _) = crate::list::status(dir).await?;
+        for d in direct {
+            if !s.devices.iter().any(|x| x.name == *d) {
+                println!(
+                    "{}“{d}” is not in this network now. If a device joins with this name, the direct\nconnection is allowed with it too.\n",
+                    look::careful()
+                );
+            }
+        }
+    }
     println!(
-        "Always over Tor only: a direct connection must be asked for each time.\n\nThe program must stay where it is: {}\nIf you move or update it, run again: stray autostart{}{}\n\nTo stop it for now: systemctl --user stop '{unit}'\nTo go back:         stray autostart --off{}",
+        "The program must stay where it is: {}\nIf you move or update it, run again: stray autostart{options}{}\n\nTo stop it for now: systemctl --user stop '{unit}'\nTo go back:         stray autostart --off{}",
         program.display(),
-        many(paths),
         crate::networks::flag(dir),
         crate::networks::flag(dir)
     );
@@ -247,18 +272,26 @@ mod tests {
         let p = Path::new("/home/ann/my \"50%\" $HOME\\x");
         assert_eq!(quoted(p).unwrap(), r#""/home/ann/my \"50%%\" $$HOME\\x""#);
         assert!(quoted(Path::new("/a\nExecStart=/bin/evil")).is_err());
-        assert!(service(Path::new("/a$b/stray"), p, false, 1).is_err());
+        assert!(service(Path::new("/a$b/stray"), p, false, "").is_err());
         assert_eq!(
             unit(Path::new("/home/ann/my-net")),
             r"straylight-home-ann-my\x2dnet.service"
         );
     }
     #[test]
-    fn it_never_starts_with_a_direct_connection() {
-        let s = service(Path::new("/bin/stray"), Path::new("/n"), true, 1).unwrap();
+    fn direct_only_if_asked() {
+        let line = |paths, direct: &[&str]| {
+            let direct: Vec<_> = direct.iter().map(|&d| d.to_owned()).collect();
+            let s = options(paths, &direct)?;
+            service(Path::new("/bin/stray"), Path::new("/n"), true, &s)
+        };
+        let s = line(1, &[]).unwrap();
         assert!(s.contains("ExecStart=\"/bin/stray\" --folder \"/n\" start\n"));
         assert!(s.starts_with(OURS) && s.contains(LINGER));
-        let s = service(Path::new("/bin/stray"), Path::new("/n"), true, 4).unwrap();
-        assert!(s.contains("--folder \"/n\" start --paths 4\n"));
+        let s = line(4, &["laptop", "ver-n49"]).unwrap();
+        assert!(s.contains(" start --paths 4 --direct laptop,ver-n49\n"));
+        for bad in ["", "-x", "a b", "a\nExecStart=/bin/evil", "%h", "$HOME"] {
+            assert!(line(1, &[bad]).is_err());
+        }
     }
 }

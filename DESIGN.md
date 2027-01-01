@@ -1,5 +1,5 @@
 # Design
-Status: version 0.5.1. Everything goes through Tor; the one exception, off by default, is in "Direct connections". Numbers are in [MEASUREMENTS.md](MEASUREMENTS.md).
+Status: version 0.5.2. Everything goes through Tor; the one exception, off by default, is in "Direct connections". Numbers are in [MEASUREMENTS.md](MEASUREMENTS.md).
 
 ## Choices
 | Topic | Choice | Why |
@@ -76,7 +76,7 @@ One door on 127.0.0.1 answers for all the web pages of the other devices: it rea
 **Limits.** Another program of the same user can read the key, like the other keys. Services see the new name in `Host`: a few refuse names they do not know, and need a setting. A browser with its own “secure DNS” asks an outside company. Links from `.localhost` to the outside, and every other risk of a web page, stay as they were.
 
 ## Direct connections
-Off by default. With `stray start --direct NAME` **on both devices** the two may talk without Tor (`direct.rs`, the only file that does). Without the option no port is opened and no address is sent.
+Off by default. With `stray start --direct NAME`, or the same option of `stray autostart`, **on both devices** the two may talk without Tor (`direct.rs`, the only file that does). Without the option no port is opened and no address is sent.
 1. The two are already connected over Tor, so they have recognised each other.
 2. One asks "may we?", without an address. The other says no unless it was started naming that very device.
 3. If yes, they exchange over Tor their IP addresses and a certificate made for this occasion. Each has opened a UDP port with a random number, which stays silent to any address but the agreed one.

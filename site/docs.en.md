@@ -216,7 +216,15 @@ stray start --direct home-pc
 
 If the networks allow it, `stray list` says `DIRECT`. If not, everything stays on Tor.
 
-**What you give up, with that device only:** each learns the other’s Internet address, for good, and whoever runs your connection can see that you talk to each other. It is not remembered: start without `--direct` and it is Tor only again.
+**What you give up, with that device only:** each learns the other’s Internet address, for good, and whoever runs your connection can see that you talk to each other. To go back, start without `--direct`: it is Tor only again.
+
+If it starts with the computer, ask once and it holds every time:
+
+```
+stray autostart --direct laptop
+```
+
+It also holds for a new device that joins with that name. To go back, run `stray autostart` again without `--direct`.
 
 ## {recovery} Password and recovery key
 
@@ -281,7 +289,7 @@ Tell us on [GitHub](https://github.com/ghost0r10n/straylight/issues). Never past
 | `stray create NETWORK --name DEVICE` | Creates a network. This device is its owner |
 | `stray start` | Keeps this device on. Ctrl-C stops it |
 | `stray start --paths 4` | Uses up to four Tor paths for big files, if the other device does too. Also for `autostart` |
-| `stray start --direct NAMES` | Allows a direct connection with these devices |
+| `stray start --direct NAMES` | Allows a direct connection with these devices. Also for `autostart` |
 | `stray autostart` | Starts with the computer. `--off` to stop |
 | `stray invite` | Makes an invite code |
 | `stray join --name DEVICE` | Enters a network with a code |

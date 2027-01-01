@@ -2,6 +2,9 @@
 
 **[The guide](https://ghost0r10n.github.io/straylight/docs/)** says how to install it, connect two devices and fix common problems. Also [in italiano](https://ghost0r10n.github.io/straylight/it/docs/) and [en español](https://ghost0r10n.github.io/straylight/es/docs/).
 
+**New in 0.5.2**
+- `stray autostart --direct NAME` allows the direct connection every time the computer starts. Without `--direct` it stays on Tor only, as before.
+
 **Fixed in 0.5.1**
 - `stray start --direct NAME` refused to start when that device was no longer in the network, and everything stayed off. Now the network starts anyway, over Tor, and says so. If a device joins with that name, the direct connection is allowed without starting again.
 
@@ -26,4 +29,4 @@
 
 Who may attack and what we defend is in [THREAT-MODEL.md](https://github.com/ghost0r10n/straylight/blob/main/THREAT-MODEL.md). Thanks to [DrTtnk](https://github.com/DrTtnk) for the Docker setup and for the review of the first beta.
 
-It works together with 0.5.0, 0.4 and the betas. The ARM file is built in the same way but has not been tried yet. Found a problem? Open an issue, without invite codes, keys or .onion addresses.
+It works together with 0.5.1, 0.5.0, 0.4 and the betas. The ARM file is built in the same way but has not been tried yet. Found a problem? Open an issue, without invite codes, keys or .onion addresses.

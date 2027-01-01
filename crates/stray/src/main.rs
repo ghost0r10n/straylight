@@ -83,10 +83,14 @@ enum Action {
     /// Start by itself when the computer turns on, and stay up without a terminal
     Autostart {
         /// Stop, and no longer start by itself
-        #[arg(long, conflicts_with = "paths")]
+        #[arg(long, conflicts_with_all = ["paths", "direct"])]
         off: bool,
         #[command(flatten)]
         paths: Paths,
+        /// Allow a direct connection, without Tor, with these devices, every time it starts.
+        /// Each of the two learns the other's IP address. They must allow it too
+        #[arg(long, value_name = "NAMES", value_delimiter = ',')]
+        direct: Vec<String>,
     },
     /// Invite a device: shows a code that works once, for 10 minutes
     Invite,
@@ -427,8 +431,8 @@ async fn act(action: Action, dir: &Path) -> Result<()> {
                 }
             );
         }
-        Action::Autostart { off: false, paths } => autostart::on(dir, paths.paths).await?,
         Action::Autostart { off: true, .. } => autostart::off(dir)?,
+        Action::Autostart { paths, direct, .. } => autostart::on(dir, paths.paths, &direct).await?,
         Action::Invite => invite(dir).await?,
         Action::List { json } => list::list(dir, json).await?,
         Action::Domain { domain, remove } => browsers::domain(dir, domain, remove).await?,
@@ -524,6 +528,17 @@ fn allow_present(node: &Node, direct: &[String]) -> Result<Vec<String>> {
     Ok(missing)
 }
 
+const OWN_NAME: &str = "--direct wants the name of the other device, not of this one";
+
+fn direct_warning(direct: &[String], back: &str) {
+    println!(
+        "{}{} with: {}.\nIf they allow it too, they learn the IP address of this device, and whoever runs your\nInternet connection can see that you talk to each other. Removing them later does not\nmake them forget it. Everything else goes through Tor only.\nTo go back: {back}\n",
+        careful(),
+        warn("DIRECT CONNECTION ALLOWED"),
+        direct.join(", ")
+    );
+}
+
 async fn start(dir: &Path, paths: u8, direct: &[String]) -> Result<()> {
     let node = Node::start(dir).await?;
     node.set_paths(paths.into());
@@ -534,7 +549,7 @@ async fn start(dir: &Path, paths: u8, direct: &[String]) -> Result<()> {
         .any(|d| d.this && direct.contains(&d.name))
     {
         node.shutdown().await;
-        bail!("--direct wants the name of the other device, not of this one");
+        bail!(OWN_NAME);
     }
     let missing = allow_present(&node, direct)?;
     if let Err(e) = node.serve_names().await {
@@ -549,12 +564,7 @@ async fn start(dir: &Path, paths: u8, direct: &[String]) -> Result<()> {
             strong(&name)
         );
     } else {
-        println!(
-            "{}{} with: {}.\nIf they allow it too, they learn the IP address of this device, and whoever runs your\nInternet connection can see that you talk to each other. Removing them later does not\nmake them forget it. Everything else goes through Tor only.\nTo go back: stop, and start again without --direct.\n",
-            careful(),
-            warn("DIRECT CONNECTION ALLOWED"),
-            direct.join(", ")
-        );
+        direct_warning(direct, "stop, and start again without --direct.");
         for d in &missing {
             println!(
                 "{}“{}” is not in this network now: starting anyway. If a device joins with this name,\nthe direct connection is allowed with it too. To let it in: {}\n",

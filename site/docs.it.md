@@ -216,7 +216,15 @@ stray start --direct home-pc
 
 Se le reti lo permettono, `stray list` scrive `DIRECT`. Altrimenti resta tutto su Tor.
 
-**A cosa rinunci, solo con quel dispositivo:** ognuno dei due conosce l’indirizzo Internet dell’altro, per sempre, e chi gestisce la tua connessione può vedere che vi parlate. Non viene ricordato: avvia senza `--direct` ed è di nuovo solo Tor.
+**A cosa rinunci, solo con quel dispositivo:** ognuno dei due conosce l’indirizzo Internet dell’altro, per sempre, e chi gestisce la tua connessione può vedere che vi parlate. Per tornare indietro, avvia senza `--direct`: è di nuovo solo Tor.
+
+Se si avvia con il computer, lo chiedi una volta e vale sempre:
+
+```
+stray autostart --direct laptop
+```
+
+Vale anche per un dispositivo nuovo che entra con quel nome. Per tornare indietro, scrivi di nuovo `stray autostart` senza `--direct`.
 
 ## {recovery} Password e chiave di recupero
 
@@ -281,7 +289,7 @@ Scrivici su [GitHub](https://github.com/ghost0r10n/straylight/issues). Non incol
 | `stray create NETWORK --name DEVICE` | Crea una rete. Questo dispositivo ne è il proprietario |
 | `stray start` | Tiene acceso questo dispositivo. Ctrl-C lo ferma |
 | `stray start --paths 4` | Usa fino a quattro percorsi Tor per i file grandi, se lo fa anche l’altro dispositivo. Vale anche per `autostart` |
-| `stray start --direct NAMES` | Permette il collegamento diretto con questi dispositivi |
+| `stray start --direct NAMES` | Permette il collegamento diretto con questi dispositivi. Vale anche per `autostart` |
 | `stray autostart` | Si avvia con il computer. `--off` per smettere |
 | `stray invite` | Crea un codice di invito |
 | `stray join --name DEVICE` | Entra in una rete con un codice |
