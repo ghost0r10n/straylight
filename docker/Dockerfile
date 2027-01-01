@@ -1,6 +1,6 @@
 # One locked-down Straylight computer (x86_64), with the released program.
 # For a new release, change this line only: its version and the SHA-256 of the x86_64 file.
-ARG VERSION=0.5.0 SHA256=045ebecf511312f6b6471c09debbc170596ad73d52186d0bf652269b3e8e637b
+ARG VERSION=0.5.1 SHA256=b4fb440c340f061002cef70f5d13b65eecdb6bf195a5384ae93ea1faf797f198
 
 FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd AS base
 
