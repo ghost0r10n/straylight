@@ -510,10 +510,33 @@ fn many_paths(paths: u8) {
     }
 }
 
+/// Allows a direct connection with the named devices that are in the network now. Returns the
+/// missing ones.
+fn allow_present(node: &Node, direct: &[String]) -> Result<Vec<String>> {
+    let s = node.status();
+    let (here, missing): (Vec<_>, Vec<_>) = direct
+        .iter()
+        .cloned()
+        .partition(|n| s.devices.iter().any(|d| d.name == *n));
+    if here.iter().any(|n| !s.direct_with.contains(n)) {
+        node.allow_direct(&here)?;
+    }
+    Ok(missing)
+}
+
 async fn start(dir: &Path, paths: u8, direct: &[String]) -> Result<()> {
     let node = Node::start(dir).await?;
     node.set_paths(paths.into());
-    node.allow_direct(direct)?;
+    if node
+        .status()
+        .devices
+        .iter()
+        .any(|d| d.this && direct.contains(&d.name))
+    {
+        node.shutdown().await;
+        bail!("--direct wants the name of the other device, not of this one");
+    }
+    let missing = allow_present(&node, direct)?;
     if let Err(e) = node.serve_names().await {
         eprintln!("Web addresses by name are off: {e}");
     }
@@ -532,13 +555,28 @@ async fn start(dir: &Path, paths: u8, direct: &[String]) -> Result<()> {
             warn("DIRECT CONNECTION ALLOWED"),
             direct.join(", ")
         );
+        for d in &missing {
+            println!(
+                "{}“{}” is not in this network now: starting anyway. If a device joins with this name,\nthe direct connection is allowed with it too. To let it in: {}\n",
+                careful(),
+                d.escape_debug(),
+                key(format!("stray invite{}", networks::flag(dir)))
+            );
+        }
         println!("Private network “{name}”. Connecting to Tor…");
     }
     let watch = {
         let node = node.clone();
         async move {
-            let mut last = None;
+            let (mut last, mut missing) = (None, missing);
             loop {
+                // somebody named here may leave, or come back as a new device
+                if let Ok(now) = allow_present(&node, direct) {
+                    for d in missing.iter().filter(|d| !now.contains(d)) {
+                        println!("{}“{d}” is here: direct connection allowed.", done());
+                    }
+                    missing = now;
+                }
                 let s = node.status();
                 if last != Some(s.tor_ready) {
                     match (s.tor_ready, last) {
