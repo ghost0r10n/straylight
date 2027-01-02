@@ -4,6 +4,9 @@
 
 **New in 0.5.2**
 - `stray autostart --direct NAME` allows the direct connection every time the computer starts. Without `--direct` it stays on Tor only, as before.
+- `stray list` says how the direct connection is going: trying, not allowed by the other one, stopped by the networks in between, open.
+- It is tried as soon as you allow it, no longer up to ten minutes later, and a file already on its way moves over too.
+- Two devices that called each other at the same moment could both hang up.
 
 **Fixed in 0.5.1**
 - `stray start --direct NAME` refused to start when that device was no longer in the network, and everything stayed off. Now the network starts anyway, over Tor, and says so. If a device joins with that name, the direct connection is allowed without starting again.

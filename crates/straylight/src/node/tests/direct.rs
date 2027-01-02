@@ -43,11 +43,13 @@ async fn echoes(s: &mut Stream, size: usize) -> bool {
 
 #[tokio::test]
 async fn direct_when_both_allow_it() {
-    let (a, b, port) = two(true, true).await;
+    let (a, b, port) = two(false, false).await;
     // a long transfer starts over a slow Tor, and moves without losing a byte
     a.net.pace.store(2000, Relaxed);
     b.net.pace.store(2000, Relaxed);
     let mut s = b.node.open("pc", port).await.unwrap();
+    a.node.allow_direct(&["laptop".into()]).unwrap();
+    b.node.allow_direct(&["pc".into()]).unwrap();
     // how long the agreement waits behind the file varies: go on until it is there
     let moving = async {
         while !(is_direct(&b, "pc") && is_direct(&a, "laptop")) {
@@ -83,6 +85,30 @@ async fn never_direct_if_only_one_allows_it() {
         let r = me.node.ask(&other.node.0.me, &Request::Direct).await;
         assert!(matches!(r, Ok((_, Reply::Denied(_)))));
     }
+}
+#[tokio::test]
+async fn says_how_it_is_going_and_tries_at_once() {
+    let (a, b, _) = two(false, false).await;
+    let state = |p: &Pc, other: &str| {
+        let s = p.node.status();
+        let mut d = s.devices.iter().filter(|d| d.name == other);
+        d.next().unwrap().direct_state
+    };
+    assert_eq!(state(&b, "pc"), DirectState::Off);
+    // nothing in use: allowing it is enough to ask
+    b.node.allow_direct(&["pc".into()]).unwrap();
+    eventually("refused", || state(&b, "pc") == DirectState::Refused).await;
+    assert_eq!(state(&a, "laptop"), DirectState::Off);
+    // a long wait on the laptop does not matter: now it is the pc that asks
+    let later = (Instant::now() + Duration::from_secs(600), 5);
+    lock(&b.node.0.direct_tries).insert(a.node.0.me, later);
+    a.node.allow_direct(&["laptop".into()]).unwrap();
+    eventually("open", || {
+        state(&b, "pc") == DirectState::Open && state(&a, "laptop") == DirectState::Open
+    })
+    .await;
+    b.node.allow_direct(&[]).unwrap();
+    assert_eq!(state(&b, "pc"), DirectState::Off);
 }
 #[tokio::test]
 async fn direct_drops_back_to_tor() {
@@ -124,4 +150,16 @@ async fn without_tor_nothing_stays_direct() {
     .await;
     sleep(Duration::from_secs(1)).await;
     assert!(!is_direct(&b, "pc") && !is_direct(&a, "laptop"));
+}
+#[tokio::test]
+async fn calls_that_cross_leave_a_link() {
+    let (a, b, port) = two(false, false).await;
+    b.node.expose(port).unwrap();
+    for _ in 0..20 {
+        for p in [&a, &b] {
+            lock(&p.node.0.links).iter().for_each(|l| l.close());
+        }
+        let (x, y) = tokio::join!(a.node.open("laptop", port), b.node.open("pc", port));
+        assert!(x.is_ok() && y.is_ok());
+    }
 }

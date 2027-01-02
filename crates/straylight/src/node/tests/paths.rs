@@ -408,7 +408,7 @@ async fn links_from_one_device_have_a_limit() {
     }
     let open = || {
         let links = lock(&a.node.0.links);
-        links.iter().filter(|l| l.is_open()).count()
+        links.iter().filter(|l| l.is_open() && !l.dialed).count()
     };
     eventually("old links closed", || open() <= MAX_LINKS).await;
     let (last, _) = kept.last().unwrap();

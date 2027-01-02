@@ -27,6 +27,9 @@ impl Node {
     }
     /// The link to a device: our call or theirs, whichever comes up first.
     pub(super) async fn link_to(&self, id: &DeviceId) -> Result<Arc<Link>> {
+        if let Some(l) = self.live(id) {
+            return Ok(l);
+        }
         let mut news = self.0.arrived.subscribe();
         let theirs = async {
             loop {
@@ -36,7 +39,19 @@ impl Node {
                 let _ = news.changed().await;
             }
         };
-        tokio::select! { biased; l = theirs => Ok(l), r = self.dial(id) => r }
+        let (me, to) = (self.clone(), *id);
+        let mut ours = Box::pin(async move { me.dial(&to).await });
+        tokio::select! {
+            biased;
+            l = theirs => {
+                // if both called at once and both gave up, no link would be left: one goes on
+                if self.0.me < *id {
+                    self.spawn(async move { drop(ours.await) });
+                }
+                Ok(l)
+            }
+            r = &mut ours => r,
+        }
     }
     async fn dial(&self, id: &DeviceId) -> Result<Arc<Link>> {
         let one = lock(&self.0.dialing).entry(*id).or_default().clone();

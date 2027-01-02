@@ -10,12 +10,16 @@ impl Node {
         let id = self.roster().named(device)?.id;
         let name = *crate::keys::random::<16>();
         let started_on = self.direct(&id);
-        let (link, theirs) = match self.ask_stream(&id, port, name, None).await {
-            // the link was dead: once more on a new one
-            Err(Error::Closed | Error::Timeout(_) | Error::Io(_)) => {
-                self.ask_stream(&id, port, name, None).await
+        let mut left = 3;
+        let (link, theirs) = loop {
+            left -= 1;
+            match self.ask_stream(&id, port, name, None).await {
+                // the link was dead, or both called at once and each gave up its own call
+                Err(Error::Closed | Error::Io(_)) if left > 0 => {}
+                // this one is slow: only once more
+                Err(Error::Timeout(_)) if left > 1 => left = 1,
+                r => break r,
             }
-            r => r,
         }
         .map_err(|e| match e {
             Error::User(why) => Error::User(format!("{device}: {why}")),

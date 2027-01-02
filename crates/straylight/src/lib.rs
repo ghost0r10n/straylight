@@ -26,7 +26,7 @@ pub use error::{Error, Result};
 pub use keys::DeviceId;
 pub use names::Names;
 pub use node::{
-    Candidate, DeviceStatus, Exposure, Forward, Invitation, Joining, NetworkStatus, Node,
-    SavedNetwork,
+    Candidate, DeviceStatus, DirectState, Exposure, Forward, Invitation, Joining, NetworkStatus,
+    Node, SavedNetwork,
 };
 pub use resume::Stream;

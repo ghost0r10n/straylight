@@ -26,6 +26,22 @@ pub struct Exposure {
     /// `None`: every device in the network
     pub only: Option<Vec<String>>,
 }
+/// How a direct connection with a device is going. See [`Node::allow_direct`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub enum DirectState {
+    /// Not allowed on this device.
+    #[default]
+    Off,
+    /// Allowed: tried when something is used.
+    Ready,
+    Trying,
+    /// The other device does not allow it.
+    Refused,
+    /// Both allow it and know each other's address, but the networks in between do not let it through.
+    Blocked,
+    Open,
+}
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct DeviceStatus {
     pub name: String,
@@ -33,6 +49,8 @@ pub struct DeviceStatus {
     pub owner: bool,
     pub connected: bool,
     pub direct: bool,
+    #[serde(default)]
+    pub direct_state: DirectState,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct NetworkStatus {
@@ -102,6 +120,7 @@ impl Node {
                     owner: d.id == r.owner_device,
                     connected: self.live(&d.id).is_some(),
                     direct: is_direct(&d.id),
+                    direct_state: self.direct_state(&d.id),
                 })
                 .collect(),
             exposed: s

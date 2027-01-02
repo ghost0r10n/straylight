@@ -8,7 +8,7 @@ mod streams;
 mod web;
 
 pub use join::{Candidate, Invitation, Joining};
-pub use status::{DeviceStatus, Exposure, Forward, NetworkStatus};
+pub use status::{DeviceStatus, DirectState, Exposure, Forward, NetworkStatus};
 
 use crate::address::{Address, Mine, News, Signatures};
 use crate::channel::{self, BoxIo};
@@ -191,6 +191,10 @@ struct Inner {
     direct: Mutex<HashSet<DeviceId>>,
     /// when to try a direct connection again, and failures so far
     direct_tries: Mutex<HashMap<DeviceId, (Instant, u32)>>,
+    /// how the last attempt went, for the person
+    direct_states: Mutex<HashMap<DeviceId, DirectState>>,
+    /// fires when direct connections are allowed: try at once
+    allowed: tokio::sync::Notify,
     /// held while a direct connection is being agreed
     asking: Mutex<HashMap<DeviceId, Arc<AsyncMutex<()>>>>,
     meeting: Mutex<HashMap<DeviceId, Arc<AsyncMutex<()>>>>,
@@ -420,6 +424,8 @@ impl Node {
             one_path: Mutex::default(),
             direct: Mutex::default(),
             direct_tries: Mutex::default(),
+            direct_states: Mutex::default(),
+            allowed: tokio::sync::Notify::new(),
             asking: Mutex::default(),
             meeting: Mutex::default(),
             acked: Mutex::default(),
@@ -434,6 +440,7 @@ impl Node {
         node.refresh_listeners()?;
         node.spawn(node.clone().keep_in_sync());
         node.spawn(node.clone().keep_links());
+        node.spawn(node.clone().try_when_allowed());
         for f in saved {
             if let Err(e) = node.start_forward(&f).await {
                 tracing::warn!("local port {}: {e}", f.local);

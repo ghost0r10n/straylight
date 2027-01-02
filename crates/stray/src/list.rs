@@ -5,7 +5,7 @@ use crate::look::{careful, done, faint, key, light, strong};
 use anyhow::{Context, Result, bail};
 use serde::Serialize;
 use std::path::Path;
-use straylight::{Exposure, Forward, NetworkStatus};
+use straylight::{DirectState, Exposure, Forward, NetworkStatus};
 
 /// What `--json` prints. Other programs read it: add fields, never rename or remove them.
 #[derive(Serialize)]
@@ -80,6 +80,16 @@ pub async fn list(dir: &Path, json: bool) -> Result<()> {
     Ok(())
 }
 
+fn going(s: DirectState) -> Option<&'static str> {
+    Some(match s {
+        DirectState::Ready => "starts when you use one of its services",
+        DirectState::Trying => "trying, over Tor meanwhile",
+        DirectState::Refused => "it does not allow it yet, over Tor meanwhile",
+        DirectState::Blocked => "both allow it, but the networks in between do not let it through",
+        DirectState::Open => "open",
+        _ => return None,
+    })
+}
 fn ago(t: u64) -> String {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -160,9 +170,14 @@ fn show(s: &NetworkStatus, works: bool) {
     }
     if !s.direct_with.is_empty() {
         println!(
-            "\nDirect connection allowed with: {} (used only if they allow it too)",
+            "\nDirect connection allowed with: {}",
             s.direct_with.join(", ")
         );
+        for d in &s.devices {
+            if let Some(how) = going(d.direct_state) {
+                println!("  {}: {how}", d.name);
+            }
+        }
     }
     if !s.exposed.is_empty() {
         println!(
@@ -200,6 +215,7 @@ mod tests {
             owner: this,
             connected,
             direct,
+            direct_state: DirectState::default(),
         };
         let s = NetworkStatus {
             network: "home".into(),
