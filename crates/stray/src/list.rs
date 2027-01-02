@@ -216,6 +216,9 @@ mod tests {
             connected,
             direct,
             direct_state: DirectState::default(),
+            delay_ms: None,
+            received: 0,
+            sent: 0,
         };
         let s = NetworkStatus {
             network: "home".into(),

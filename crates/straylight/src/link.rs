@@ -13,6 +13,12 @@ use tokio::time::Instant;
 use tokio_util::compat::{Compat, FuturesAsyncReadCompatExt, TokioAsyncReadCompatExt};
 use tokio_util::sync::{CancellationToken, WaitForCancellationFutureOwned};
 
+/// Bytes exchanged with a device, over all its links since we started.
+#[derive(Default)]
+pub(crate) struct Traffic {
+    pub down: AtomicU64,
+    pub up: AtomicU64,
+}
 pub(crate) struct Link {
     pub peer: DeviceId,
     pub dialed: bool,
@@ -30,6 +36,8 @@ pub(crate) struct Link {
     /// bytes in both directions, and how many there were after the last ping
     moved: Arc<AtomicU64>,
     moved_at_ping: AtomicU64,
+    /// of the last ping, in milliseconds plus one; 0: none yet
+    delay: AtomicU64,
 }
 impl Link {
     pub fn new(
@@ -38,12 +46,13 @@ impl Link {
         dialed: bool,
         extra: bool,
         direct: bool,
+        traffic: Arc<Traffic>,
     ) -> (Arc<Self>, mpsc::Receiver<Stream>) {
         let mut cfg = yamux::Config::default();
         cfg.set_max_num_streams(256);
         let heard = Arc::new(Mutex::new(Instant::now()));
         let moved = Arc::new(AtomicU64::new(0));
-        let io = Heard(io, heard.clone(), moved.clone());
+        let io = Heard(io, heard.clone(), moved.clone(), traffic);
         let conn = yamux::Connection::new(
             io.compat(),
             cfg,
@@ -69,6 +78,7 @@ impl Link {
             pinging: AtomicBool::new(false),
             moved,
             moved_at_ping: AtomicU64::new(0),
+            delay: AtomicU64::new(0),
         });
         tokio::spawn(drive(
             conn,
@@ -91,6 +101,13 @@ impl Link {
     /// Open streams included.
     pub fn close(&self) {
         self.closed.cancel();
+    }
+    pub fn note_delay(&self, d: Duration) {
+        self.delay.store(d.as_millis() as u64 + 1, Relaxed);
+    }
+    pub fn delay(&self) -> Option<Duration> {
+        let ms = self.delay.load(Relaxed).checked_sub(1)?;
+        Some(Duration::from_millis(ms))
     }
     /// One ping at a time.
     pub fn start_ping(&self) -> bool {
@@ -123,7 +140,12 @@ impl Link {
 }
 
 /// Tells a slow link from a dead one.
-struct Heard(DuplexStream, Arc<Mutex<Instant>>, Arc<AtomicU64>);
+struct Heard(
+    DuplexStream,
+    Arc<Mutex<Instant>>,
+    Arc<AtomicU64>,
+    Arc<Traffic>,
+);
 impl AsyncRead for Heard {
     fn poll_read(
         mut self: Pin<&mut Self>,
@@ -133,8 +155,9 @@ impl AsyncRead for Heard {
         let before = buf.filled().len();
         let r = Pin::new(&mut self.0).poll_read(cx, buf);
         if r.is_ready() {
-            self.2
-                .fetch_add((buf.filled().len() - before) as u64, Relaxed);
+            let n = (buf.filled().len() - before) as u64;
+            self.2.fetch_add(n, Relaxed);
+            self.3.down.fetch_add(n, Relaxed);
             *self.1.lock().unwrap_or_else(PoisonError::into_inner) = Instant::now();
         }
         r
@@ -149,6 +172,7 @@ impl AsyncWrite for Heard {
         let r = Pin::new(&mut self.0).poll_write(cx, buf);
         if let Poll::Ready(Ok(n)) = r {
             self.2.fetch_add(n as u64, Relaxed);
+            self.3.up.fetch_add(n as u64, Relaxed);
         }
         r
     }

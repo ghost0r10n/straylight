@@ -51,6 +51,14 @@ pub struct DeviceStatus {
     pub direct: bool,
     #[serde(default)]
     pub direct_state: DirectState,
+    /// How long it took to answer last time, in milliseconds.
+    #[serde(default)]
+    pub delay_ms: Option<u64>,
+    /// Bytes received from it and sent to it since this device started.
+    #[serde(default)]
+    pub received: u64,
+    #[serde(default)]
+    pub sent: u64,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct NetworkStatus {
@@ -87,6 +95,10 @@ impl Node {
         let (r, s) = (self.roster(), lock(&self.0.settings).clone());
         let (tor_ready, tor) = self.0.transport.status();
         let owner = r.owner_device == self.0.me;
+        let traffic = lock(&self.0.traffic).clone();
+        let bytes = |id, which: fn(&Traffic) -> &AtomicU64| {
+            traffic.get(id).map_or(0, |t| which(t).load(Relaxed))
+        };
         let is_direct = |id| self.direct(id).is_some();
         let mut direct_with = vec![];
         for d in &r.devices {
@@ -121,6 +133,12 @@ impl Node {
                     connected: self.live(&d.id).is_some(),
                     direct: is_direct(&d.id),
                     direct_state: self.direct_state(&d.id),
+                    delay_ms: self
+                        .live(&d.id)
+                        .and_then(|l| l.delay())
+                        .map(|d| d.as_millis() as u64),
+                    received: bytes(&d.id, |t| &t.down),
+                    sent: bytes(&d.id, |t| &t.up),
                 })
                 .collect(),
             exposed: s

@@ -127,7 +127,8 @@ impl Node {
         kind: Kind,
     ) -> Result<Arc<Link>> {
         let (extra, direct) = (kind == Kind::Extra, kind == Kind::Direct);
-        let (link, inbound) = Link::new(io, id, dialed, extra, direct);
+        let traffic = lock(&self.0.traffic).entry(id).or_default().clone();
+        let (link, inbound) = Link::new(io, id, dialed, extra, direct, traffic);
         {
             let mut links = lock(&self.0.links);
             links.retain(|l| l.is_open());
@@ -249,10 +250,13 @@ impl Node {
                     || (!l.dialed && l.silent_for() > ABANDONED)
                 {
                     l.close();
-                } else if (doubt || ((used || l.dialed) && due)) && l.start_ping() {
+                } else if (doubt || ((used || l.dialed || l.direct) && due)) && l.start_ping() {
                     pinged.insert(key(&l), Instant::now());
                     self.spawn(async move {
-                        if !still_alive(&l).await {
+                        let start = Instant::now();
+                        if still_alive(&l).await {
+                            l.note_delay(start.elapsed());
+                        } else {
                             tracing::debug!(peer = ?l.peer, "link dead");
                             l.close();
                         }

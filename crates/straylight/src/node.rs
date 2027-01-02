@@ -15,7 +15,7 @@ use crate::channel::{self, BoxIo};
 use crate::direct::Card;
 use crate::error::{Error, Result, user};
 use crate::keys::{DeviceId, DeviceKeys, OwnerKey, Seed, Signed, from_code, to_code};
-use crate::link::{Link, Stream as Raw};
+use crate::link::{Link, Stream as Raw, Traffic};
 use crate::names::{self, Authority, Names};
 use crate::resume::{self, MAX_LANES, RESUME_FOR, Stream};
 use crate::roster::{Device, MAX_DEVICES, Mode, Roster, SignedRoster, check_name, now};
@@ -26,7 +26,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
-use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt, copy_bidirectional};
@@ -187,6 +187,7 @@ struct Inner {
     narrow: Mutex<HashSet<DeviceId>>,
     /// want a single path; forgotten when they connect again
     one_path: Mutex<HashSet<DeviceId>>,
+    traffic: Mutex<HashMap<DeviceId, Arc<Traffic>>>,
     /// devices that may learn our IP address; never saved
     direct: Mutex<HashSet<DeviceId>>,
     /// when to try a direct connection again, and failures so far
@@ -422,6 +423,7 @@ impl Node {
             extra_failures: Mutex::default(),
             narrow: Mutex::default(),
             one_path: Mutex::default(),
+            traffic: Mutex::default(),
             direct: Mutex::default(),
             direct_tries: Mutex::default(),
             direct_states: Mutex::default(),

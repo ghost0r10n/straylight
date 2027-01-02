@@ -107,6 +107,25 @@ async fn says_how_it_is_going_and_tries_at_once() {
         state(&b, "pc") == DirectState::Open && state(&a, "laptop") == DirectState::Open
     })
     .await;
+    // what the person sees of the speed
+    eventually("an answer was timed", || {
+        let s = b.node.status();
+        s.devices
+            .iter()
+            .any(|d| d.name == "pc" && d.delay_ms.is_some())
+    })
+    .await;
+    let bytes = |p: &Pc| {
+        let s = p.node.status();
+        let d = s.devices.iter().find(|d| !d.this).unwrap();
+        (d.received, d.sent)
+    };
+    let (before, port) = (bytes(&b), echo().await);
+    a.node.expose(port).unwrap();
+    let mut s = b.node.open("pc", port).await.unwrap();
+    assert!(echoes(&mut s, 500_000).await);
+    let after = bytes(&b);
+    assert!(after.0 - before.0 >= 500_000 && after.1 - before.1 >= 500_000);
     b.node.allow_direct(&[]).unwrap();
     assert_eq!(state(&b, "pc"), DirectState::Off);
 }
